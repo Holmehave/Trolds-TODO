@@ -30,7 +30,9 @@
     "task-14": "Svømning",
     "task-15": "Skoletid",
     "task-16": "Lektier",
-    "task-17": "Tørre bord af"
+    "task-17": "Tørre bord af",
+    "task-18": "Familiesamvær",
+    "task-19": "Fyld vandflasken op"
   },
   "reward": {
     "reward-01": "Penge",
@@ -48,6 +50,9 @@
     "reward-13": "Forlystelsespark",
     "reward-14": "Vælg aftensmad",
     "reward-15": "Familietur",
-    "reward-16": "Gave"
+    "reward-16": "Gave",
+    "reward-17": "Penge på skolen",
+    "reward-18": "V-Bucks til Fortnite",
+    "reward-19": "Kørsel"
   }
 }
