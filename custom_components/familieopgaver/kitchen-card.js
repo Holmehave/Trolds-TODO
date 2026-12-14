@@ -24,7 +24,9 @@ ha-card{
   display:flex;
   flex-direction:column;
   box-sizing:border-box;
-  min-height:100%;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
   padding:clamp(14px,1.3vw,24px);
   color:inherit;
   background:var(--fo-surface);
@@ -38,8 +40,26 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .avatar{width:clamp(76px,5.2vw,102px);height:clamp(76px,5.2vw,102px);flex-shrink:0;object-fit:contain;border-radius:50%;background:transparent;border:0}
 .avatar-fallback{display:grid;place-items:center;font-size:2rem;font-weight:700;background:var(--fo-quiet);border:1px solid var(--fo-line)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:100px;flex-wrap:wrap}
-.tasks-section{min-height:0}
-.rewards-section{margin-top:auto;padding-top:8px}
+.tasks-section{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
+.tasks-section h3{flex-shrink:0}
+.tasks-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--fo-line) transparent;touch-action:pan-y;
+  padding-right:4px}
+.task-item{gap:9px;align-items:flex-start}
+.task-info{flex:1;min-width:0;overflow-wrap:anywhere}
+.task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.task-heading .entry-title{flex:1;min-width:0}
+.task-reward{flex-shrink:0;white-space:nowrap;font-size:.95rem;font-weight:650;color:var(--fo-accent)}
+.task-comment{margin:5px 0 0 0;padding:0;border:0;background:transparent;color:var(--fluvy-muted,var(--secondary-text-color));
+  min-height:30px;min-width:0;width:100%;display:flex;align-items:center;gap:4px;
+  cursor:pointer;text-align:left;font:inherit;font-size:.88rem;font-weight:400}
+.task-comment .comment-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-comment.expanded .comment-text{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.task-comment .comment-chevron{flex-shrink:0;font-size:1.15rem;line-height:1}
+.task-action{margin-top:0}
+.task-item .pill{font-size:.8rem;margin-top:8px;white-space:nowrap}
+
+.rewards-section{flex:0 0 auto;min-height:0;margin-top:auto;padding-top:8px}
 .rewards-section h3{margin-top:12px}
 /* One reward at a time: arrows and horizontal finger swipes. */
 .reward-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:4px;min-width:0}
@@ -280,20 +300,44 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     card.append(tasksArea);
     tasksArea.append(foText("h3","Dagens opgaver"));
     const tasks=chosen.tasks||[];
-    if(!tasks.length)tasksArea.append(foText("p","Ingen opgaver i dag.","note"));
+    const taskList=foText("div","","tasks-list");
+    tasksArea.append(taskList);
+    const previousScroll=this._taskScrollTop||0;
+    taskList.addEventListener("scroll",()=>{this._taskScrollTop=taskList.scrollTop;},{passive:true});
+    if(!tasks.length)taskList.append(foText("p","Ingen opgaver i dag.","note"));
+    if(!this._expandedComments)this._expandedComments=new Set();
     for(const task of tasks) {
-      const row=foText("div","","item"),left=foText("div");
-      left.append(foEntryTitle(task.title,task.icon_image));
-      const details=foText("div",`${task.period||"any"} · ${FO_LABELS[task.status]||task.status} · 🪙 ${task.coins}`,"meta");
-      left.append(details);
-      if(task.comment) {
-        const d=document.createElement("details"),s=foText("summary","Kommentar");
-        d.append(s,foText("p",task.comment,"note"));left.append(d);
+      const row=foText("div","","item task-item");
+      const info=foText("div","","task-info");
+      const heading=foText("div","","task-heading");
+      heading.append(foEntryTitle(task.title,task.icon_image));
+      heading.append(foText("span",`🪙 ${task.coins}`,"task-reward"));
+      info.append(heading);
+      if(task.comment && String(task.comment).trim()) {
+        const expanded=this._expandedComments.has(String(task.id));
+        const toggle=foButton("",()=>{
+          const key=String(task.id);
+          if(this._expandedComments.has(key))this._expandedComments.delete(key);
+          else this._expandedComments.add(key);
+          this._render();
+        });
+        toggle.className="task-comment"+(expanded?" expanded":"");
+        toggle.setAttribute("aria-expanded",String(expanded));
+        toggle.setAttribute("aria-label",expanded?"Skjul kommentar":"Vis hele kommentaren");
+        toggle.append(foText("span",task.comment,"comment-text"));
+        toggle.append(foText("span",expanded?"⌃":"⌄","comment-chevron"));
+        info.append(toggle);
       }
-      row.append(left);
-      if(task.status==="open" && task.visible_now) {
+      row.append(info);
+      // A pending task still carries the troll thumb, but no second
+      // submission is possible while a parent reviews it.
+      if((task.status==="open" && task.visible_now) || task.status==="pending") {
+        const pending=task.status==="pending";
         const done=foButton("Udført",()=>this._action("complete",
-          {child_id:chosen.id,task_id:task.id}),this._busy);
+          {child_id:chosen.id,task_id:task.id}),this._busy || pending);
+        done.classList.add("task-action");
+        done.setAttribute("aria-label",pending?"Afventer forældregodkendelse":"Udført");
+        done.title=pending?"Afventer forældregodkendelse":"Udført";
         // Asset comes from the actual Familieopgaver application over its
         // API. Preserve the text button when an older backend has no icon.
         const image=this._data.complete_icon_image;
@@ -304,15 +348,17 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
           thumb.setAttribute("aria-hidden","true");
           done.replaceChildren(thumb);
           done.classList.add("action-icon-button");
-          done.setAttribute("aria-label","Udført");
-          done.title="Udført";
+
         }
         row.append(done);
-      } else {
-        row.append(foText("span",FO_LABELS[task.status]||task.status,"pill"));
+      } else if(task.status==="done") {
+        const checked=foText("span","✓","pill");
+        checked.setAttribute("aria-label","Godkendt");
+        row.append(checked);
       }
-      tasksArea.append(row);
+      taskList.append(row);
     }
+    taskList.scrollTop=previousScroll;
     const rewardsArea=foText("section","","rewards-section");
     card.append(rewardsArea);
     rewardsArea.append(foText("h3","Indløs belønninger"));
@@ -428,15 +474,17 @@ class FamilieopgaverFamilyCard extends HTMLElement {
         align-items:stretch;
         gap:clamp(10px,1.1vw,22px);
         width:100%;
-        min-height:calc(100dvh - 34px);
+        height:calc(100dvh - 16px);
+        grid-template-rows:minmax(0,1fr);
+        overflow:hidden;
         padding:clamp(6px,0.7vw,12px);
       }
-      .family-grid>familieopgaver-child-card{min-width:0;height:100%}
+      .family-grid>familieopgaver-child-card{min-width:0;min-height:0;height:100%}
       @media(max-width:1450px){
-        .family-grid{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
+        .family-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
       }
       @media(max-width:680px){
-        .family-grid{grid-template-columns:minmax(0,1fr);padding:4px;gap:12px}
+        .family-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr));padding:4px;gap:8px}
       }
     `;
     this.shadowRoot.append(st);
