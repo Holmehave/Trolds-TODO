@@ -43,8 +43,11 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .tasks-section{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
 .tasks-section h3{flex-shrink:0}
 .tasks-list{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-  scrollbar-width:thin;scrollbar-color:var(--fo-line) transparent;touch-action:pan-y;
-  padding-right:4px}
+  scrollbar-width:none;touch-action:pan-y;padding-right:0}
+.tasks-list::-webkit-scrollbar{display:none}
+.task-nav{flex:none;min-height:36px;height:36px;width:100%;min-width:0;padding:0;border:0;background:transparent;display:grid;place-items:center}
+.task-nav[hidden]{display:none}
+.task-nav svg{width:44px;height:32px;pointer-events:none}
 .task-item{gap:9px;align-items:flex-start}
 .task-info{flex:1;min-width:0;overflow-wrap:anywhere}
 .task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -61,20 +64,20 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 
 .rewards-section{flex:0 0 auto;min-height:0;margin-top:auto;padding-top:8px}
 .rewards-section h3{margin-top:12px}
-/* One reward at a time: arrows and horizontal finger swipes. */
-.reward-carousel{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:4px;min-width:0}
+/* One reward at a time, with swipe and dot navigation. */
+.reward-carousel{min-width:0}
 .reward-window{min-width:0;touch-action:pan-y;overflow:hidden}
-.reward-window .item{border-bottom:0;min-width:0}
-.reward-window .item>div:first-child{min-width:0}
-.reward-arrow{width:42px;min-width:42px;min-height:48px;padding:0;display:grid;place-items:center;
-  border-color:var(--fo-line);background:var(--fo-quiet);color:var(--fluvy-text,var(--primary-text-color));
-  font-size:2rem;font-weight:400;line-height:1}
-.reward-arrow:disabled{opacity:.22}
-.reward-indicators{display:flex;align-items:center;justify-content:center;gap:7px;min-height:22px;margin-top:3px}
-.reward-dot{width:8px;height:8px;border-radius:50%;background:var(--fo-line);opacity:.65}
-.reward-dot.current{width:10px;height:10px;background:var(--fo-accent);opacity:1}
-.reward-counter{font-size:.87rem;color:var(--fluvy-muted,var(--secondary-text-color));text-align:center;margin-top:3px}
-@media(max-width:430px){.reward-carousel{grid-template-columns:38px minmax(0,1fr) 38px;gap:2px}.reward-arrow{min-width:38px;width:38px}}
+.reward-track{display:flex;transition:transform 800ms cubic-bezier(.45,0,.25,1)}
+.reward-track .item{flex:0 0 100%;box-sizing:border-box;min-width:0;border:0;gap:8px;flex-wrap:nowrap}
+.reward-track .task-heading{flex:1}
+.reward-track .action-icon-button{width:56px;height:56px;min-width:56px;min-height:56px;padding:4px}
+.reward-track .action-icon-button img{width:46px;height:46px}
+.reward-track button:not(.action-icon-button){min-width:0;padding:8px}
+.reward-indicators{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0;min-height:22px;margin-top:3px}
+.reward-dot{display:grid;place-items:center;width:24px;height:28px;min-width:24px;min-height:28px;padding:0;border:0;background:transparent}
+.reward-dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--fo-line)}
+.reward-dot.current::after{width:10px;height:10px;background:var(--fo-accent)}
+@media(prefers-reduced-motion:reduce){.reward-track{transition:none}}
 
 .item>div:first-child{min-width:0;overflow-wrap:anywhere}
 @media(min-width:700px) and (max-width:1450px){.top{align-items:flex-start}.coins{font-size:1.1rem}}
@@ -153,6 +156,26 @@ summary{cursor:pointer;color:var(--fo-accent)}
 }
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 `;
+const foWoodArrow=(up,click)=>{
+  const button=foButton("",click);
+  button.className="task-nav";
+  button.hidden=true;
+  button.setAttribute("aria-label",up?"Forrige opgaver":"Flere opgaver");
+  button.innerHTML='<svg viewBox="0 0 100 90" aria-hidden="true"><g transform="'+(up?'rotate(180 50 45)':'')+'"><path d="M17 29 Q12 25 18 19 Q24 14 31 21 L50 39 L70 21 Q77 15 83 21 Q88 27 82 34 L57 62 Q50 69 43 62 Z" fill="#79583d" stroke="#513d2d" stroke-width="2.5"/><path d="M22 25 L50 51 L78 25" fill="none" stroke="#ad8961" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+  return button;
+};
+const foAnimateScroll=(el,target)=>{
+  const start=el.scrollTop,begin=performance.now();
+  const token=el._foScrollToken=(el._foScrollToken||0)+1;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){el.scrollTop=target;return;}
+  const frame=now=>{
+    if(!el.isConnected||el._foScrollToken!==token)return;
+    const t=Math.min(1,(now-begin)/800);
+    el.scrollTop=start+(target-start)*(t*t*(3-2*t));
+    if(t<1)requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+};
 const FO_LABELS = {open:"Ikke udført",pending:"Afventer forælder",done:"Godkendt",planned:"Planlagt"};
 // Keep unfinished, expired chores off the child's dashboard without hiding
 // completed chores or parent approval requests. Match the app's time slots.
@@ -312,7 +335,21 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     tasksArea.append(foText("h3","Dagens opgaver"));
     const tasks=(chosen.tasks||[]).filter(task=>foTaskIsVisible(task,foCurrentAppHour()));
     const taskList=foText("div","","tasks-list");
-    tasksArea.append(taskList);
+    const move=direction=>foAnimateScroll(taskList,Math.max(0,Math.min(taskList.scrollHeight-taskList.clientHeight,taskList.scrollTop+direction*Math.max(40,taskList.clientHeight-36))));
+    const up=foWoodArrow(true,()=>move(-1)),down=foWoodArrow(false,()=>move(1));
+    tasksArea.append(up,taskList,down);
+    const updateArrows=()=>{
+      // Reserve space only when needed; evaluate overflow without the controls.
+      const available=taskList.clientHeight+(up.hidden?0:up.offsetHeight)+(down.hidden?0:down.offsetHeight);
+      const overflow=taskList.scrollHeight>available+2;
+      up.hidden=!overflow||taskList.scrollTop<=2;
+      down.hidden=!overflow||taskList.scrollTop+taskList.clientHeight>=taskList.scrollHeight-2;
+    };
+    taskList.addEventListener("scroll",updateArrows,{passive:true});
+    this._taskObserver?.disconnect();
+    this._taskObserver=new ResizeObserver(updateArrows);
+    this._taskObserver.observe(tasksArea);
+    requestAnimationFrame(updateArrows);
     const previousScroll=this._taskScrollTop||0;
     taskList.addEventListener("scroll",()=>{this._taskScrollTop=taskList.scrollTop;},{passive:true});
     if(!tasks.length)taskList.append(foText("p","Ingen opgaver i dag.","note"));
@@ -383,29 +420,28 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       // redraws. Fall back gracefully when an eligible reward disappears.
       let selected=rewards.findIndex(r=>String(r.id)===String(this._selectedRewardId));
       if(selected<0)selected=0;
-      const reward=rewards[selected];
-      this._selectedRewardId=reward.id;
-      const goTo=(index)=>{
-        this._selectedRewardId=rewards[(index+rewards.length)%rewards.length].id;
-        this._render();
-      };
+      this._selectedRewardId=rewards[selected].id;
       const carousel=foText("div","","reward-carousel");
-      carousel.setAttribute("aria-label",`Belønning ${selected+1} af ${rewards.length}`);
-      const previous=foButton("‹",()=>goTo(selected-1),rewards.length<2);
-      previous.className="reward-arrow";
-      previous.title="Forrige belønning";
-      previous.setAttribute("aria-label","Forrige belønning");
-      const next=foButton("›",()=>goTo(selected+1),rewards.length<2);
-      next.className="reward-arrow";
-      next.title="Næste belønning";
-      next.setAttribute("aria-label","Næste belønning");
       const viewport=foText("div","","reward-window");
-      viewport.setAttribute("role","group");
-      viewport.setAttribute("aria-roledescription","belønningskarrusel");
-      const row=foText("div","","item"),left=foText("div");
-      left.append(foEntryTitle(reward.title,reward.icon_image));
-      left.append(foText("div",`🪙 ${reward.cost}`,"meta"));
-      row.append(left);
+      const track=foText("div","","reward-track");
+      track.style.transform="translateX(-"+selected*100+"%)";
+      const dots=foText("div","","reward-indicators");
+      const goTo=index=>{
+        selected=Math.max(0,Math.min(rewards.length-1,index));
+        this._selectedRewardId=rewards[selected].id;
+        track.style.transform="translateX(-"+selected*100+"%)";
+        carousel.setAttribute("aria-label","Belønning "+(selected+1)+" af "+rewards.length);
+        [...dots.children].forEach((dot,i)=>{
+          dot.classList.toggle("current",i===selected);
+          dot.setAttribute("aria-current",String(i===selected));
+        });
+        [...track.children].forEach((row,i)=>{row.inert=i!==selected;});
+      };
+      for(const reward of rewards){
+        const row=foText("div","","item");
+        const heading=foText("div","","task-heading");
+        heading.append(foEntryTitle(reward.title,reward.icon_image),foText("span","🪙 "+reward.cost,"task-reward"));
+        row.append(heading);
       const redeem=foButton("Indløs",()=>this._action("redeem",
         {child_id:chosen.id,reward_id:reward.id}),
         this._busy || chosen.coins<reward.cost ||
@@ -425,37 +461,35 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         redeem.title=`Indløs ${reward.title}`;
       }
       row.append(redeem);
-      viewport.append(row);
-      if(rewards.length>1){
-        let start=null;
-        viewport.addEventListener("touchstart",event=>{
-          if(event.touches.length===1)
-            start={x:event.touches[0].clientX,y:event.touches[0].clientY};
-          else start=null;
-        },{passive:true});
-        viewport.addEventListener("touchend",event=>{
-          if(!start || event.changedTouches.length!==1)return;
-          const dx=event.changedTouches[0].clientX-start.x;
-          const dy=event.changedTouches[0].clientY-start.y;
-          start=null;
-          // Ignore taps and vertical scrolls; never hijack the dashboard.
-          if(Math.abs(dx)>=45 && Math.abs(dx)>Math.abs(dy)*1.3)
-            goTo(selected+(dx<0?1:-1));
-        },{passive:true});
-        viewport.addEventListener("touchcancel",()=>{start=null;},{passive:true});
+        track.append(row);
       }
-      carousel.append(previous,viewport,next);
+      viewport.append(track);
+      carousel.append(viewport);
       rewardsArea.append(carousel);
       if(rewards.length>1){
-        if(rewards.length<=9){
-          const dots=foText("div","","reward-indicators");
-          dots.setAttribute("aria-hidden","true");
-          for(let index=0;index<rewards.length;index++)
-            dots.append(foText("span","","reward-dot"+(index===selected?" current":"")));
-          rewardsArea.append(dots);
-        }
-        rewardsArea.append(foText("div",`${selected+1} / ${rewards.length}`,"reward-counter"));
+        rewards.forEach((reward,i)=>{
+          const dot=foButton("",()=>goTo(i));
+          dot.className="reward-dot";
+          dot.setAttribute("aria-label","Vis "+reward.title);
+          dots.append(dot);
+        });
+        rewardsArea.append(dots);
+        let start=null;
+        viewport.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
+        viewport.addEventListener("pointercancel",()=>{start=null;});
+        viewport.addEventListener("pointerup",e=>{
+          if(!start)return;
+          const dx=e.clientX-start.x,dy=e.clientY-start.y;
+          start=null;
+          if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.3){
+            goTo(selected+(dx<0?1:-1));
+            const suppress=event=>{event.preventDefault();event.stopImmediatePropagation();};
+            viewport.addEventListener("click",suppress,{capture:true,once:true});
+            setTimeout(()=>viewport.removeEventListener("click",suppress,true),350);
+          }
+        });
       }
+      goTo(selected);
     }
   }
 }
