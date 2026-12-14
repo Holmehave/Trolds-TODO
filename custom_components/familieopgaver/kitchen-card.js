@@ -154,6 +154,17 @@ summary{cursor:pointer;color:var(--fo-accent)}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 `;
 const FO_LABELS = {open:"Ikke udført",pending:"Afventer forælder",done:"Godkendt",planned:"Planlagt"};
+// Keep unfinished, expired chores off the child's dashboard without hiding
+// completed chores or parent approval requests. Match the app's time slots.
+const FO_PERIOD_END_HOURS = {morning:11,midday:16,evening:24,any:24};
+const foCurrentAppHour = () => Number(new Intl.DateTimeFormat("en-GB",{
+  timeZone:"Europe/Copenhagen",hour:"2-digit",hourCycle:"h23"
+}).format(new Date()));
+const foTaskIsVisible = (task, hour) => {
+  if(task.status!=="open")return true;
+  const end=FO_PERIOD_END_HOURS[task.period];
+  return end===undefined || hour<end;
+};
 const foText = (tag, content, cls) => {
   const el=document.createElement(tag); el.textContent=content ?? "";
   if(cls)el.className=cls; return el;
@@ -299,7 +310,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     const tasksArea=foText("section","","tasks-section");
     card.append(tasksArea);
     tasksArea.append(foText("h3","Dagens opgaver"));
-    const tasks=chosen.tasks||[];
+    const tasks=(chosen.tasks||[]).filter(task=>foTaskIsVisible(task,foCurrentAppHour()));
     const taskList=foText("div","","tasks-list");
     tasksArea.append(taskList);
     const previousScroll=this._taskScrollTop||0;
