@@ -1,9 +1,9 @@
 {
   "domain": "familieopgaver",
   "name": "Trolds TODO",
-  "version": "1.5.10",
-  "documentation": "https://github.com/Holmehave/familieopgaver",
-  "issue_tracker": "https://github.com/Holmehave/familieopgaver/issues",
+  "version": "1.5.11",
+  "documentation": "https://github.com/Holmehave/Trolds-TODO",
+  "issue_tracker": "https://github.com/Holmehave/Trolds-TODO/issues",
   "codeowners": [],
   "config_flow": true,
   "dependencies": [
