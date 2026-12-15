@@ -85,7 +85,7 @@ h3{margin:20px 0 10px;font-size:1.15rem;font-weight:700}
 .item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--fo-line)}
 .item:last-child{border-bottom:0}
 .entry-title{display:flex;align-items:center;gap:12px;min-width:0}
-.entry-art{width:clamp(42px,3vw,54px);height:clamp(42px,3vw,54px);object-fit:contain;flex-shrink:0;background:transparent}
+.entry-art{width:clamp(63px,4.5vw,81px);height:clamp(63px,4.5vw,81px);object-fit:contain;flex-shrink:0;background:transparent}
 .entry-title .name{min-width:0;overflow-wrap:anywhere}
 .name{font-weight:650;font-size:1.04rem;line-height:1.35}
 .meta{font-size:.94rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
@@ -184,7 +184,7 @@ const foCurrentAppHour = () => Number(new Intl.DateTimeFormat("en-GB",{
   timeZone:"Europe/Copenhagen",hour:"2-digit",hourCycle:"h23"
 }).format(new Date()));
 const foTaskIsVisible = (task, hour) => {
-  if(task.status!=="open")return true;
+  if(task.status!=="open")return false;
   const end=FO_PERIOD_END_HOURS[task.period];
   return end===undefined || hour<end;
 };
@@ -210,6 +210,8 @@ const foEntryTitle=(title,image)=>{
   return row;
 };
 class FamilieopgaverBaseCard extends HTMLElement {
+  connectedCallback(){this._clockHour=foCurrentAppHour();this._clockTimer=setInterval(()=>{const hour=foCurrentAppHour();if(hour!==this._clockHour){this._clockHour=hour;this._render();}},1000);}
+  disconnectedCallback(){clearInterval(this._clockTimer);}
   setConfig(config) {
     this.config=config || {};this._data=null;this._error="";this._busy=false;
     this._lastFetch=0;this._fetching=false;this._render();
@@ -333,7 +335,10 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     const tasksArea=foText("section","","tasks-section");
     card.append(tasksArea);
     tasksArea.append(foText("h3","Dagens opgaver"));
-    const tasks=(chosen.tasks||[]).filter(task=>foTaskIsVisible(task,foCurrentAppHour()));
+    const hour=foCurrentAppHour();
+    const order={morning:0,midday:1,evening:2,any:3};
+    const tasks=(chosen.tasks||[]).filter(task=>foTaskIsVisible(task,hour))
+      .sort((a,b)=>(order[a.period]??3)-(order[b.period]??3));
     const taskList=foText("div","","tasks-list");
     const move=direction=>foAnimateScroll(taskList,Math.max(0,Math.min(taskList.scrollHeight-taskList.clientHeight,taskList.scrollTop+direction*Math.max(40,taskList.clientHeight-36))));
     const up=foWoodArrow(true,()=>move(-1)),down=foWoodArrow(false,()=>move(1));
@@ -500,6 +505,8 @@ if(!customElements.get("familieopgaver-child-card"))
 /* One full-width responsive card owns the four child panels and reuses a
    single backend fetch. The inner cards keep their independent action UI. */
 class FamilieopgaverFamilyCard extends HTMLElement {
+  connectedCallback(){this._pollTimer=setInterval(()=>this._refresh(),15000);}
+  disconnectedCallback(){clearInterval(this._pollTimer);}
   setConfig(config) {
     this.config=config || {};
     this._data=null;this._loading=false;this._lastFetch=0;
