@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "17.0-dev.2"
+APP_VERSION = "17.0-dev.3"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -314,15 +314,15 @@ def task_form(db, csrf, children, task=None):
              f'{e(values.get("comment", ""))}</textarea></label>')
     body += field("coins", "Coins", "number", f'min="0" max="1000" value="{values["coins"]}"')
     scheduled = values["scheduled_day"] or ""
-    body += f'<label>Dato / startdato<input name="scheduled_day" type="date" value="{e(scheduled)}"{" required" if scheduled else ""}></label>'
-    body += select("repeat", "Gentagelse", REPEATS, values["repeat"])
+    body += f'<label>{tr("Dato / startdato")}<input name="scheduled_day" type="date" value="{e(scheduled)}"{" required" if scheduled else ""}></label>'
+    body += select("repeat", "Gentagelse", {k: tr(v) for k, v in REPEATS.items()}, values["repeat"])
     body += art_picker("task", values.get("icon", ""))
     body += select("period", "Tidspunkt", {
-        key: f"{label} ({start:02d}–{end:02d})" if key != "any" else label
+        key: f"{tr(label)} ({start:02d}–{end:02d})" if key != "any" else tr(label)
         for key, (label, start, end) in PERIODS.items()
     }, values["period"])
     checked = " checked" if values["approval"] else ""
-    body += f'<label class="check"><input type="checkbox" name="approval"{checked}>Kræv godkendelse</label>'
+    body += f'<label class="check"><input type="checkbox" name="approval"{checked}>{tr("Kræv godkendelse")}</label>'
     assigned = set()
     week = {}
     if task:
@@ -335,13 +335,13 @@ def task_form(db, csrf, children, task=None):
         f'{" checked" if child["id"] in assigned else ""}>{e(child["name"])}</label>'
         for child in children
     )
-    options = {"": "Ingen opgave"} | {str(child["id"]): child["name"] for child in children}
-    weekdays = "".join(select(f"weekday_{index}", name, options, week.get(index, ""))
+    options = {"": tr("Ingen opgave")} | {str(child["id"]): child["name"] for child in children}
+    weekdays = "".join(select(f"weekday_{index}", tr(name), options, week.get(index, ""))
                        for index, name in enumerate(WEEKDAYS))
     body += (f'<fieldset><legend>Tildel til</legend>{checks}'
-             '<small>Bruges til engangsopgaver samt daglige og månedlige opgaver.</small></fieldset>')
+             f'<small>{tr("Bruges til engangsopgaver samt daglige og månedlige opgaver.")}</small></fieldset>')
     body += ('<fieldset><legend>Ugeplan – ét barn pr. ugedag</legend>'
-             '<p>Vælg <strong>Ugentligt</strong> under Gentagelse, og fordel opgaven her.</p>'
+             f'<p>Vælg <strong>{tr("Ugentligt")}</strong> under Gentagelse, og fordel opgaven her.</p>'
              f'{weekdays}</fieldset>')
     if task:
         return action(csrf, "edit-task", "Gem opgave", hidden("id", task["id"]), body)
@@ -350,7 +350,7 @@ def task_form(db, csrf, children, task=None):
 
 def users_card(db, csrf):
     rows = []
-    roles = {"child": "Barn", "parent": "Voksen"}
+    roles = {"child": tr("Barn"), "parent": tr("Voksen")}
     multiple_parents = db.execute("SELECT COUNT(*) FROM users WHERE parent=1").fetchone()[0] > 1
     for user in db.execute("SELECT id,name,parent,avatar FROM users WHERE name IS NOT NULL ORDER BY name"):
         key = hidden("id", user["id"])
@@ -368,7 +368,7 @@ def users_card(db, csrf):
             warning = (f'<p>Vil du slette {e(user["name"])}? Kontoen, saldoen og afventende indløsninger '
                        'og godkendelser fjernes. Afsluttet historik vises under Slettet medlem.</p>')
             deletion = action(csrf, "delete-user", "Bekræft sletning", key, warning, button_class="danger")
-            forms += f'<details class="member-delete"><summary>Slet medlem</summary>{deletion}</details>'
+            forms += f'<details class="member-delete"><summary>{tr("Slet medlem")}</summary>{deletion}</details>'
         rows.append(f'<details class="member"><summary class="with-art">{artwork(user["avatar"])}{e(user["name"])}</summary>{forms}</details>')
     return '<section aria-label="Familiemedlemmer">' + "".join(rows) + "</section>"
 
@@ -428,7 +428,7 @@ def member_overview(db, child, csrf, current):
     balance = coin_amount(child["coins"], "Saldo i coins")
     return ('<section class="member-overview"><details class="member-week">'
             f'<summary class="green-heading">{name}{balance}'
-            '<span class="member-week-toggle">Vis i dag</span></summary>'
+            f'<span class="member-week-toggle">{tr("Vis i dag")}</span></summary>'
             f'<h3>Uge {current.isocalendar().week}</h3>{"".join(week)}</details>'
             f'<div class="member-today">{daily}</div></section>')
 
@@ -493,7 +493,7 @@ def reward_form(db, csrf, children, reward=None):
     body += field("cost", "Pris i coins", "number", f'min="1" max="10000" value="{cost}"')
     body += art_picker("reward", reward["icon"] if reward else "")
     selected = bool(reward and reward["selected_only"])
-    body += select("audience", "Gælder for", {"all": "Alle børn", "selected": "Udvalgte børn"},
+    body += select("audience", "Gælder for", {"all": tr("Alle børn"), "selected": tr("Udvalgte børn")},
                    "selected" if selected else "all")
     ids = set()
     if reward:
@@ -503,7 +503,7 @@ def reward_form(db, csrf, children, reward=None):
         f'<label class="check"><input type="checkbox" name="reward_child" value="{child["id"]}"'
         f'{" checked" if child["id"] in ids else ""}>{e(child["name"])}</label>' for child in children
     )
-    body += '<fieldset><legend>Udvalgte børn</legend><small>Bruges, når belønningen gælder udvalgte børn.</small>' + checks + "</fieldset>"
+    body += f'<fieldset><legend>{tr("Udvalgte børn")}</legend><small>{tr("Bruges, når belønningen gælder udvalgte børn.")}</small>' + checks + "</fieldset>"
     if reward:
         return action(csrf, "edit-reward", "Gem belønning", hidden("id", reward["id"]), body)
     return action(csrf, "reward", "Opret belønning", body=body)
@@ -541,7 +541,7 @@ def parent_rewards(db, csrf, children):
             finished.append(f'<li class="coin-row"><div>{title}{information}</div>{coin_amount(item["paid"])}</li>')
     redemptions = '<ul class="no-row-dividers">' + "".join(pending) + '</ul>' if pending else '<p>Ingen belønninger afventer udlevering.</p>'
     if finished:
-        redemptions += '<details><summary>Se afsluttede indløsninger</summary><ul class="no-row-dividers">' + "".join(finished) + '</ul></details>'
+        redemptions += f'<details><summary>{tr("Se afsluttede indløsninger")}</summary><ul class="no-row-dividers">' + "".join(finished) + '</ul></details>'
     active = []
     archived = []
     for item in db.execute("SELECT * FROM rewards ORDER BY id DESC"):
@@ -588,7 +588,7 @@ def available_rewards(db, child_id, reward_id=None):
 
 def parent_users(db, csrf):
     accounts = field("name", "Navn", attrs='maxlength="40"') + field("password", "Adgangskode", "password", 'minlength="8" maxlength="256" autocomplete="new-password"')
-    accounts += select("role", "Rolle", {"child": "Barn", "parent": "Voksen"}, "child")
+    accounts += select("role", "Rolle", {"child": tr("Barn"), "parent": tr("Voksen")}, "child")
     accounts += art_picker("avatar")
     account_card = card("Opret medlem", action(csrf, "user", "Opret medlem", body=accounts))
     return '<div class="grid">' + users_card(db, csrf) + account_card + '</div>'
@@ -637,7 +637,7 @@ def child_view(db, user, csrf):
             WHERE child_id=? AND reward_id=? AND status='requested'""",
             (user["id"], reward["id"])).fetchone()
         button = (
-            '<span class="reward-pending">Afventer forælder</span>'
+            f'<span class="reward-pending">{tr("Afventer forælder")}</span>'
             if pending else action(csrf, "redeem", label, key, button_class="reward-price",
                                    disabled=user["coins"] < reward["cost"])
         )
@@ -691,7 +691,7 @@ class Handler(BaseHTTPRequestHandler):
             fields = field("name", "Navn", attrs='maxlength="40" autocomplete="username"')
             fields += field("password", "Adgangskode", "password", 'maxlength="256" autocomplete="current-password"')
             content = card("Log ind", action(csrf, "login", "Log ind", body=fields))
-            hero = '<h1>Jeres opgaver, samlet ét sted</h1><p>Se dagens opgaver, optjen coins og vælg en belønning.</p>'
+            hero = f'<h1>{tr("Jeres opgaver, samlet ét sted")}</h1><p>{tr("Se dagens opgaver, optjen coins og vælg en belønning.")}</p>'
             topbar = '<header><div class="shell bar"><strong>Trolds TODO</strong></div></header>'
         else:
             hero = ""
