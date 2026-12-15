@@ -448,10 +448,10 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     foSetText(v.coins,"🪙 "+c.coins);
     foSetText(v.taskTitle,foTr(this._data,"Dagens opgaver"));foSetText(v.empty,foTr(this._data,"Ingen opgaver i dag."));
     // Keep the empty message outside the keyed rows so it never shifts their indices.
-    if(v.empty.parentNode)v.empty.remove();
+    if(m.tasks.length && v.empty.parentNode)v.empty.remove();
     const scroll=v.list.scrollTop;
     foKeyed(v.list,v.taskRows,m.tasks,t=>this._makeRow(t,false),(row,t)=>this._updateRow(row,t,false,m));
-    if(!m.tasks.length)v.list.append(v.empty);
+    if(!m.tasks.length && !v.empty.parentNode)v.list.append(v.empty);
     if(v.list.scrollTop!==scroll)v.list.scrollTop=scroll;
     requestAnimationFrame(v.arrows);
     foSetText(v.rewardTitle,foTr(this._data,"Indløs belønninger"));foSetText(v.rewardEmpty,foTr(this._data,"Ingen belønninger tilgængelige."));
@@ -472,6 +472,7 @@ class FamilieopgaverFamilyCard extends HTMLElement {
   connectedCallback(){this._pollTimer=setInterval(()=>this._refresh(),15000);}
   disconnectedCallback(){clearInterval(this._pollTimer);}
   setConfig(config) {
+    if(this._children && JSON.stringify(this.config)===JSON.stringify(config||{}))return;
     this.config=config || {};
     this._data=null;this._loading=false;this._lastFetch=0;
     this._children=[];
