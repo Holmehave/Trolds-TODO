@@ -306,198 +306,160 @@ class FamilieopgaverBaseCard extends HTMLElement {
   getCardSize(){return 4;}
 }
 
+// Update existing nodes only when their displayed value changes.
+const foSetText=(el,value)=>{value=String(value??"");if(el.textContent!==value)el.textContent=value;};
+const foAttr=(el,key,value)=>{value=String(value);if(el.getAttribute(key)!==value)el.setAttribute(key,value);};
+const foImage=(parent,cls,src,prefix,alt="")=>{
+  let img=parent.querySelector("img."+cls);
+  if(typeof src!=="string"||!src.startsWith(prefix)){img?.remove();return null;}
+  if(!img){img=document.createElement("img");img.className=cls;parent.prepend(img);}
+  foAttr(img,"src",src);foAttr(img,"alt",alt);
+  return img;
+};
+const foKeyed=(parent,map,items,create,update)=>{
+  const keys=new Set(items.map(x=>String(x.id)));
+  for(const [key,node] of map)if(!keys.has(key)){node.remove();map.delete(key);}
+  items.forEach((item,index)=>{
+    const key=String(item.id);
+    let node=map.get(key);
+    if(!node){node=create(item);map.set(key,node);}
+    update(node,item,index);
+    if(parent.children[index]!==node)parent.insertBefore(node,parent.children[index]||null);
+  });
+};
 class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
-  _render() {
-    const {card,top}=this._shell(this.config?.child_name||"Barn");
-    if(!this._data)return;
-    const children=this._data.children||[];
-    const chosen=this.config.child_id
-      ? children.find(x=>Number(x.id)===Number(this.config.child_id))
-      : children.find(x=>String(x.name).toLocaleLowerCase("da")===String(this.config.child_name||"").toLocaleLowerCase("da"));
-    if(!chosen) {
-      card.append(foText("p",foTr(this._data,"Barnet blev ikke fundet. Angiv child_name eller child_id i kortets YAML."),"error"));
-      return;
-    }
-    // The avatar is served as a data URI from Home Assistant, not directly
-    // from the private Docker app on a potentially different protocol.
-    top.firstChild.remove();
-    const identity=foText("div","","identity");
-    if (typeof chosen.avatar_image==="string" && chosen.avatar_image.startsWith("data:image/webp;base64,")) {
-      const avatar=document.createElement("img");
-      avatar.className="avatar";avatar.src=chosen.avatar_image;
-      avatar.alt=`${chosen.name}s avatar`;
-      identity.append(avatar);
-    } else {
-      const fallback=foText("div",chosen.name.slice(0,1).toUpperCase(),"avatar avatar-fallback");
-      fallback.setAttribute("aria-hidden","true");identity.append(fallback);
-    }
-    identity.append(foText("h2",chosen.name));
-    top.prepend(identity);
-    top.append(foText("div",`🪙 ${chosen.coins}`,"coins"));
-    const tasksArea=foText("section","","tasks-section");
-    card.append(tasksArea);
-    tasksArea.append(foText("h3",foTr(this._data,"Dagens opgaver")));
-    const hour=foCurrentAppHour();
+  _chosen(data=this._data){
+    return (data?.children||[]).find(x=>this.config?.child_id
+      ? Number(x.id)===Number(this.config.child_id)
+      : String(x.name).toLocaleLowerCase("da")===String(this.config?.child_name||"").toLocaleLowerCase("da"));
+  }
+  _model(data=this._data){
+    const c=this._chosen(data);
+    const rewards=(data?.rewards||[]).filter(r=>r.active&&(r.eligible_child_ids||[]).includes(c?.id));
+    const requested=new Set((data?.redemptions?.items||[]).filter(x=>Number(x.child_id)===Number(c?.id)&&x.status==="requested").map(x=>Number(x.reward_id)));
     const order={morning:0,midday:1,evening:2,any:3};
-    const tasks=(chosen.tasks||[]).filter(task=>foTaskIsVisible(task,hour))
-      .sort((a,b)=>(order[a.period]??3)-(order[b.period]??3));
-    const taskList=foText("div","","tasks-list");
-    const move=direction=>foAnimateScroll(taskList,Math.max(0,Math.min(taskList.scrollHeight-taskList.clientHeight,taskList.scrollTop+direction*Math.max(40,taskList.clientHeight-36))));
+    return {language:data?.language,child:c?{id:c.id,name:c.name,coins:c.coins,avatar_image:c.avatar_image}:null,
+      tasks:(c?.tasks||[]).filter(t=>foTaskIsVisible(t,foCurrentAppHour())).sort((a,b)=>(order[a.period]??3)-(order[b.period]??3)).map(t=>({id:t.id,title:t.title,coins:t.coins,comment:t.comment,icon_image:t.icon_image,visible_now:t.visible_now})),
+      rewards:rewards.map(r=>({id:r.id,title:r.title,cost:r.cost,icon_image:r.icon_image,requested:requested.has(Number(r.id))})),
+      complete:data?.complete_icon_image,redeem:data?.redeem_icon_image,error:this._error,busy:this._busy,loaded:Boolean(data)};
+  }
+  _initView(){
+    if(!this.shadowRoot)this.attachShadow({mode:"open"});
+    const st=foText("style",FO_STYLE),card=document.createElement("ha-card");
+    this.shadowRoot.append(st,card);
+    const top=foText("div","","top"),identity=foText("div","","identity"),name=foText("h2",""),coins=foText("div","","coins");
+    identity.append(name);top.append(identity,coins);
+    const error=foText("p","","error"),note=foText("p","","note");
+    const tasks=foText("section","","tasks-section"),taskTitle=foText("h3",""),list=foText("div","","tasks-list"),empty=foText("p","","note");
+    const move=d=>foAnimateScroll(list,Math.max(0,Math.min(list.scrollHeight-list.clientHeight,list.scrollTop+d*Math.max(40,list.clientHeight-36))));
     const up=foWoodArrow(true,()=>move(-1)),down=foWoodArrow(false,()=>move(1));
-    tasksArea.append(up,taskList,down);
-    const updateArrows=()=>{
-      // Reserve space only when needed; evaluate overflow without the controls.
-      const available=taskList.clientHeight+(up.hidden?0:up.offsetHeight)+(down.hidden?0:down.offsetHeight);
-      const overflow=taskList.scrollHeight>available+2;
-      up.hidden=!overflow||taskList.scrollTop<=2;
-      down.hidden=!overflow||taskList.scrollTop+taskList.clientHeight>=taskList.scrollHeight-2;
+    tasks.append(taskTitle,up,list,down);list.append(empty);
+    const arrows=()=>{
+      const available=list.clientHeight+(up.hidden?0:up.offsetHeight)+(down.hidden?0:down.offsetHeight);
+      const overflow=list.scrollHeight>available+2;
+      up.hidden=!overflow||list.scrollTop<=2;down.hidden=!overflow||list.scrollTop+list.clientHeight>=list.scrollHeight-2;
     };
-    taskList.addEventListener("scroll",updateArrows,{passive:true});
-    this._taskObserver?.disconnect();
-    this._taskObserver=new ResizeObserver(updateArrows);
-    this._taskObserver.observe(tasksArea);
-    requestAnimationFrame(updateArrows);
-    const previousScroll=this._taskScrollTop||0;
-    taskList.addEventListener("scroll",()=>{this._taskScrollTop=taskList.scrollTop;},{passive:true});
-    if(!tasks.length)taskList.append(foText("p",foTr(this._data,"Ingen opgaver i dag."),"note"));
-    if(!this._expandedComments)this._expandedComments=new Set();
-    for(const task of tasks) {
-      const row=foText("div","","item task-item");
-      const info=foText("div","","task-info");
-      const heading=foText("div","","task-heading");
-      heading.append(foEntryTitle(task.title,task.icon_image));
-      heading.append(foText("span",`🪙 ${task.coins}`,"task-reward"));
-      info.append(heading);
-      if(task.comment && String(task.comment).trim()) {
-        const expanded=this._expandedComments.has(String(task.id));
-        const toggle=foButton("",()=>{
-          const key=String(task.id);
-          if(this._expandedComments.has(key))this._expandedComments.delete(key);
-          else this._expandedComments.add(key);
-          this._render();
-        });
-        toggle.className="task-comment"+(expanded?" expanded":"");
-        toggle.setAttribute("aria-expanded",String(expanded));
-        toggle.setAttribute("aria-label",expanded?"Skjul kommentar":"Vis hele kommentaren");
-        toggle.append(foText("span",task.comment,"comment-text"));
-        toggle.append(foText("span",expanded?"⌃":"⌄","comment-chevron"));
-        info.append(toggle);
+    list.addEventListener("scroll",arrows,{passive:true});
+    const rewards=foText("section","","rewards-section"),rewardTitle=foText("h3",""),rewardEmpty=foText("p","","note"),carousel=foText("div","","reward-carousel"),viewport=foText("div","","reward-window"),track=foText("div","","reward-track"),dots=foText("div","","reward-indicators");
+    viewport.append(track);carousel.append(viewport);rewards.append(rewardTitle,rewardEmpty,carousel,dots);
+    card.append(top,error,note,tasks,rewards);
+    this._view={card,identity,name,coins,error,note,tasks,taskTitle,list,empty,arrows,rewards,rewardTitle,rewardEmpty,carousel,viewport,track,dots,taskRows:new Map(),rewardRows:new Map(),dotRows:new Map()};
+    this._taskObserver=new ResizeObserver(arrows);this._taskObserver.observe(tasks);
+    let start=null;
+    viewport.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
+    viewport.addEventListener("pointercancel",()=>{start=null;});
+    viewport.addEventListener("pointerup",e=>{
+      if(!start)return;
+      const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;
+      if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.3){
+        this._selectReward(this._selectedIndex+(dx<0?1:-1));
+        const suppress=event=>{event.preventDefault();event.stopImmediatePropagation();};
+        viewport.addEventListener("click",suppress,{capture:true,once:true});
+        setTimeout(()=>viewport.removeEventListener("click",suppress,true),350);
       }
-      row.append(info);
-      // A pending task still carries the troll thumb, but no second
-      // submission is possible while a parent reviews it.
-      if((task.status==="open" && task.visible_now) || task.status==="pending") {
-        const pending=task.status==="pending";
-        const done=foButton(foTr(this._data,"Udført"),()=>this._action("complete",
-          {child_id:chosen.id,task_id:task.id}),this._busy || pending);
-        done.classList.add("task-action");
-        done.setAttribute("aria-label",pending?foTr(this._data,"Afventer forældregodkendelse"):foTr(this._data,"Udført"));
-        done.title=pending?foTr(this._data,"Afventer forældregodkendelse"):foTr(this._data,"Udført");
-        // Asset comes from the actual Familieopgaver application over its
-        // API. Preserve the text button when an older backend has no icon.
-        const image=this._data.complete_icon_image;
-        if(typeof image==="string" && image.startsWith("data:image/png;base64,")) {
-          const thumb=document.createElement("img");
-          thumb.src=image;
-          thumb.alt="";
-          thumb.setAttribute("aria-hidden","true");
-          done.replaceChildren(thumb);
-          done.classList.add("action-icon-button");
-
-        }
-        row.append(done);
-      } else if(task.status==="done") {
-        const checked=foText("span","✓","pill");
-        checked.setAttribute("aria-label","Godkendt");
-        row.append(checked);
-      }
-      taskList.append(row);
+    });
+  }
+  connectedCallback(){super.connectedCallback();if(this._view)this._taskObserver?.observe(this._view.tasks);}
+  disconnectedCallback(){super.disconnectedCallback();this._taskObserver?.disconnect();}
+  _selectReward(index){
+    const v=this._view,items=this._rewardItems||[];
+    this._selectedIndex=Math.max(0,Math.min(items.length-1,index));
+    this._selectedRewardId=items[this._selectedIndex]?.id??null;
+    const transform="translateX(-"+this._selectedIndex*100+"%)";
+    if(v.track.style.transform!==transform)v.track.style.transform=transform;
+    foAttr(v.carousel,"aria-label",foTr(this._data,"Belønning ")+(this._selectedIndex+1)+foTr(this._data," af ")+items.length);
+    [...v.dots.children].forEach((dot,i)=>{dot.classList.toggle("current",i===this._selectedIndex);foAttr(dot,"aria-current",i===this._selectedIndex);});
+    [...v.track.children].forEach((row,i)=>{row.inert=i!==this._selectedIndex;});
+  }
+  _makeRow(item,reward){
+    const row=foText("div","",reward?"item":"item task-item");
+    const info=foText("div","","task-info"),heading=foText("div","","task-heading"),entry=foEntryTitle(""),price=foText("span","","task-reward");
+    heading.append(entry,price);
+    if(reward)row.append(heading);else{info.append(heading);row.append(info);}
+    const button=foButton("",()=>{const c=this._chosen();if(c)this._action(reward?"redeem":"complete",reward?{child_id:c.id,reward_id:row._id}:{child_id:c.id,task_id:row._id});});
+    if(!reward)button.classList.add("task-action");
+    row.append(button);
+    let comment=null;
+    if(!reward){
+      comment=foButton("",()=>{const key=String(row._id);if(this._expandedComments.has(key))this._expandedComments.delete(key);else this._expandedComments.add(key);this._updateComment(row);});
+      comment.className="task-comment";comment.append(foText("span","","comment-text"),foText("span","","comment-chevron"));info.append(comment);
     }
-    taskList.scrollTop=previousScroll;
-    const rewardsArea=foText("section","","rewards-section");
-    card.append(rewardsArea);
-    rewardsArea.append(foText("h3",foTr(this._data,"Indløs belønninger")));
-    const rewards=(this._data.rewards||[]).filter(r=>r.active &&
-      (r.eligible_child_ids||[]).includes(chosen.id));
-    if(!rewards.length) {
-      this._selectedRewardId=null;
-      rewardsArea.append(foText("p",foTr(this._data,"Ingen belønninger tilgængelige."),"note"));
-    } else {
-      // Keep each child's current selection across data updates and button
-      // redraws. Fall back gracefully when an eligible reward disappears.
-      let selected=rewards.findIndex(r=>String(r.id)===String(this._selectedRewardId));
-      if(selected<0)selected=0;
-      this._selectedRewardId=rewards[selected].id;
-      const carousel=foText("div","","reward-carousel");
-      const viewport=foText("div","","reward-window");
-      const track=foText("div","","reward-track");
-      track.style.transform="translateX(-"+selected*100+"%)";
-      const dots=foText("div","","reward-indicators");
-      const goTo=index=>{
-        selected=Math.max(0,Math.min(rewards.length-1,index));
-        this._selectedRewardId=rewards[selected].id;
-        track.style.transform="translateX(-"+selected*100+"%)";
-        carousel.setAttribute("aria-label",foTr(this._data,"Belønning ")+(selected+1)+foTr(this._data," af ")+rewards.length);
-        [...dots.children].forEach((dot,i)=>{
-          dot.classList.toggle("current",i===selected);
-          dot.setAttribute("aria-current",String(i===selected));
-        });
-        [...track.children].forEach((row,i)=>{row.inert=i!==selected;});
-      };
-      for(const reward of rewards){
-        const row=foText("div","","item");
-        const heading=foText("div","","task-heading");
-        heading.append(foEntryTitle(reward.title,reward.icon_image),foText("span","🪙 "+reward.cost,"task-reward"));
-        row.append(heading);
-      const redeem=foButton(foTr(this._data,"Indløs"),()=>this._action("redeem",
-        {child_id:chosen.id,reward_id:reward.id}),
-        this._busy || chosen.coins<reward.cost ||
-        (this._data.redemptions?.items||[]).some(item=>
-          Number(item.child_id)===Number(chosen.id) &&
-          Number(item.reward_id)===Number(reward.id) &&
-          item.status==="requested"));
-      const redeemImage=this._data.redeem_icon_image;
-      if(typeof redeemImage==="string" && redeemImage.startsWith("data:image/png;base64,")) {
-        const trollCoin=document.createElement("img");
-        trollCoin.src=redeemImage;
-        trollCoin.alt="";
-        trollCoin.setAttribute("aria-hidden","true");
-        redeem.replaceChildren(trollCoin);
-        redeem.classList.add("action-icon-button");
-        redeem.setAttribute("aria-label",`${foTr(this._data,"Indløs")} ${reward.title}`);
-        redeem.title=`${foTr(this._data,"Indløs")} ${reward.title}`;
-      }
-      row.append(redeem);
-        track.append(row);
-      }
-      viewport.append(track);
-      carousel.append(viewport);
-      rewardsArea.append(carousel);
-      if(rewards.length>1){
-        rewards.forEach((reward,i)=>{
-          const dot=foButton("",()=>goTo(i));
-          dot.className="reward-dot";
-          dot.setAttribute("aria-label","Vis "+reward.title);
-          dots.append(dot);
-        });
-        rewardsArea.append(dots);
-        let start=null;
-        viewport.addEventListener("pointerdown",e=>{start={x:e.clientX,y:e.clientY};});
-        viewport.addEventListener("pointercancel",()=>{start=null;});
-        viewport.addEventListener("pointerup",e=>{
-          if(!start)return;
-          const dx=e.clientX-start.x,dy=e.clientY-start.y;
-          start=null;
-          if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.3){
-            goTo(selected+(dx<0?1:-1));
-            const suppress=event=>{event.preventDefault();event.stopImmediatePropagation();};
-            viewport.addEventListener("click",suppress,{capture:true,once:true});
-            setTimeout(()=>viewport.removeEventListener("click",suppress,true),350);
-          }
-        });
-      }
-      goTo(selected);
-    }
+    row._parts={entry,price,button,comment};return row;
+  }
+  _updateComment(row){
+    const el=row._parts.comment;if(!el)return;
+    const expanded=this._expandedComments.has(String(row._id));
+    el.classList.toggle("expanded",expanded);foAttr(el,"aria-expanded",expanded);foAttr(el,"aria-label",expanded?"Skjul kommentar":"Vis hele kommentaren");
+    foSetText(el.lastChild,expanded?"⌃":"⌄");
+  }
+  _updateRow(row,item,reward,m){
+    row._id=item.id;
+    const {entry,price,button,comment}=row._parts;
+    foSetText(entry.querySelector(".name"),item.title);
+    const art=foImage(entry,"entry-art",item.icon_image,"data:image/webp;base64,");if(art)foAttr(art,"aria-hidden","true");
+    foSetText(price,"🪙 "+(reward?item.cost:item.coins));
+    if(comment){comment.style.display=item.comment&&String(item.comment).trim()?"":"none";foSetText(comment.firstChild,item.comment);this._updateComment(row);}
+    const label=foTr(this._data,reward?"Indløs":"Udført")+(reward?" "+item.title:"");
+    const image=reward?m.redeem:m.complete;
+    const icon=foImage(button,"fo-action-art",image,"data:image/png;base64,");
+    if(icon){for(const node of [...button.childNodes])if(node!==icon)node.remove();foAttr(icon,"aria-hidden","true");}
+    else foSetText(button,foTr(this._data,reward?"Indløs":"Udført"));
+    button.classList.toggle("action-icon-button",Boolean(icon));
+    foAttr(button,"aria-label",label);foAttr(button,"title",label);
+    button.disabled=Boolean(m.busy||(reward&&(m.child.coins<item.cost||item.requested)));
+    button.style.display=reward||item.visible_now?"":"none";
+  }
+  _render(){
+    if(!this._view)this._initView();
+    const m=this._model(),signature=JSON.stringify(m);
+    if(signature===this._viewSignature)return;
+    this._viewSignature=signature;
+    const v=this._view,c=m.child;
+    this._expandedComments??=new Set();
+    foSetText(v.error,m.error);v.error.hidden=!m.error;
+    foSetText(v.note,!m.loaded?foTr(this._data,"Indlæser…"):foTr(this._data,"Barnet blev ikke fundet. Angiv child_name eller child_id i kortets YAML."));
+    v.note.hidden=Boolean(c);v.tasks.style.display=c?"":"none";v.rewards.style.display=c?"":"none";v.coins.hidden=!c;
+    foSetText(v.name,c?.name||this.config?.child_name||"Barn");
+    const avatar=foImage(v.identity,"avatar",c?.avatar_image,"data:image/webp;base64,",c?c.name+"s avatar":"");
+    let fallback=v.identity.querySelector(".avatar-fallback");
+    if(c&&!avatar){if(!fallback){fallback=foText("div","","avatar avatar-fallback");v.identity.prepend(fallback);foAttr(fallback,"aria-hidden","true");}foSetText(fallback,c.name.slice(0,1).toUpperCase());}
+    else fallback?.remove();
+    if(!c)return;
+    foSetText(v.coins,"🪙 "+c.coins);
+    foSetText(v.taskTitle,foTr(this._data,"Dagens opgaver"));foSetText(v.empty,foTr(this._data,"Ingen opgaver i dag."));
+    // Keep the empty message outside the keyed rows so it never shifts their indices.
+    if(v.empty.parentNode)v.empty.remove();
+    const scroll=v.list.scrollTop;
+    foKeyed(v.list,v.taskRows,m.tasks,t=>this._makeRow(t,false),(row,t)=>this._updateRow(row,t,false,m));
+    if(!m.tasks.length)v.list.append(v.empty);
+    if(v.list.scrollTop!==scroll)v.list.scrollTop=scroll;
+    requestAnimationFrame(v.arrows);
+    foSetText(v.rewardTitle,foTr(this._data,"Indløs belønninger"));foSetText(v.rewardEmpty,foTr(this._data,"Ingen belønninger tilgængelige."));
+    v.rewardEmpty.hidden=Boolean(m.rewards.length);v.carousel.hidden=!m.rewards.length;v.dots.style.display=m.rewards.length>1?"":"none";
+    this._rewardItems=m.rewards;
+    foKeyed(v.track,v.rewardRows,m.rewards,t=>this._makeRow(t,true),(row,t)=>this._updateRow(row,t,true,m));
+    foKeyed(v.dots,v.dotRows,m.rewards,t=>{const dot=foButton("",()=>this._selectReward(this._rewardItems.findIndex(x=>String(x.id)===String(dot._id))));dot.className="reward-dot";return dot;},(dot,t)=>{dot._id=t.id;foAttr(dot,"aria-label","Vis "+t.title);});
+    this._selectReward(Math.max(0,m.rewards.findIndex(x=>String(x.id)===String(this._selectedRewardId))));
   }
 }
 
@@ -562,15 +524,12 @@ class FamilieopgaverFamilyCard extends HTMLElement {
         type:"familieopgaver/data",...(this.config.entry_id?{entry_id:this.config.entry_id}:{})
       });
       this._data=data;this._lastFetch=Date.now();
-      const serialized=JSON.stringify(data);
       for(const child of this._children) {
-        const needsRender=Boolean(child._error) ||
-          JSON.stringify(child._data)!==serialized;
         child._hass=this._hass;
         child._data=data;
         child._lastFetch=this._lastFetch;
         child._error="";
-        if(needsRender)child._render();
+        child._render();
       }
     } catch(e) {
       for(const child of this._children){
