@@ -1,20 +1,21 @@
-# Familieopgaver
+# Trolds TODO
 
-Dansk, selvhostet familieapp med opgaver, coins, belønninger og Home Assistant-integration.
+A self-hosted family chore and reward app with a playful troll theme and Home Assistant integration.
 
-## Funktioner
+[Dansk vejledning](README.da.md)
 
-- Opgaver til børn, gentagelser, ugentlig rotation, kommentarer og tidsrum.
-- Opgavegodkendelse, coins, belønninger og indløsningshistorik.
-- PWA til mobiltelefoner og tablets.
-- Docker-installation og REST API.
-- Custom integration til Home Assistant gennem Markedsplads.
+## Features
 
-## Docker-installation
+- Assign chores to children, with recurring schedules, weekly rotation, comments and time slots.
+- Earn coins, redeem rewards and approve completed chores.
+- Install the progressive web app (PWA) on phones and tablets.
+- Run locally with Docker and connect through a REST API.
+- Display interactive family dashboards in Home Assistant.
+- Choose one shared language in the parent settings. English is the default for new installations.
 
-1. Kopiér `.env.example` til `.env`.
-2. Indstil `ADMIN_PASSWORD`, `BIND_IP` og eventuelle API-nøgler.
-3. Kør:
+## Docker installation
+
+Download or clone this repository, then run the following commands in its directory:
 
 ```bash
 cp .env.example .env
@@ -24,29 +25,31 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Standardport er `8097`. Brugerdata opbevares i det navngivne Docker-volume `familiedata`. Brug **ikke** `docker compose down -v` ved almindelige opdateringer.
+Set `ADMIN_PASSWORD`, `BIND_IP` and any required API tokens in `.env`. The default port is 8097. Open `http://YOUR-SERVER:8097` using the configured bind address.
 
-## Home Assistant – Markedsplads
+Family data is stored in the named Docker volume `familiedata`. Back up your data before upgrading. Never run `docker compose down -v` during a routine update.
 
-Tilføj `https://github.com/Holmehave/familieopgaver` som et brugerdefineret integrationsrepository i Markedsplads, og installér **Familieopgaver**. Under **Indstillinger → Enheder og tjenester** angives serveradresse og `HA_TOKEN` fra `.env`.
+## Home Assistant
 
-Læseintegrationen viser coins, opgaver og belønninger. Den interaktive køkkenskærm er under udvikling.
+Add https://github.com/Holmehave/familieopgaver as a custom integration repository in your marketplace and install **Trolds TODO**. In Settings → Devices & services, configure the app server URL and the `HA_TOKEN` from your environment file.
 
-## API
+The integration exposes coins, chores and rewards. Interactive child and family cards support completing chores and requesting rewards when the appropriate action credentials are configured. Parent approval remains in the app.
 
-Læse-API'et er tilgængeligt med `Authorization: Bearer <HA_TOKEN>`:
+Existing integration identifiers and card types remain unchanged for compatibility.
+
+## REST API
 
 ```bash
-curl -H "Authorization: Bearer DIN_API_NØGLE" \
-  http://DIN-SERVER:8097/api/v1/overview
+curl -H "Authorization: Bearer YOUR_API_TOKEN" \
+  http://YOUR-SERVER:8097/api/v1/overview
 ```
 
-Den udvidede v16.1-kode indeholder særskilte skrivehandlinger med egne børne- og forældrenøgler. Se [API-dokumentation](docs/api-v16.1-actions.md). Aktiver ikke skriveadgang på en offentligt tilgængelig eller ukontrolleret kiosk uden adgangskontrol.
+Read and write actions use separate credentials. See the [API action reference (Danish)](docs/api-v16.1-actions.md). Do not enable write access on an uncontrolled or publicly accessible kiosk.
 
-## Sikkerhed
+## Security
 
-Læg **aldrig** `.env`, API-nøgler, adgangskoder, databaser, backupfiler eller private certifikater på GitHub. Sørg for HTTPS på netværk uden for husstanden.
+Never commit environment files, credentials, databases, backups or private certificates. Use HTTPS when accessing the app outside your trusted local network.
 
-## Projektstatus
+## Development status
 
-Appen og Home Assistant-integrationens nye funktioner afprøves fortsat. Oprettelse og redigering af opgaver, belønninger og medlemmer skal ske i selve appen – ikke fra Home Assistant. Licens tilføjes efter kontrol af rettighederne til kode og grafik.
+Version 17 is in development. Danish and English localization is being implemented; translation coverage and Home Assistant compatibility still require testing. Additional languages are planned. Licensing is pending a review of code and artwork rights; public repository access does not imply an open-source license.
