@@ -143,7 +143,9 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                     try:
                         async with session.get(f"{self.url}/api/v1", headers={"Authorization": f"Bearer {self.token}"}) as metadata:
                             if metadata.status == 200:
-                                version = (await metadata.json(content_type=None)).get("app_version")
+                                info = await metadata.json(content_type=None)
+                                payload["language"] = info.get("language", "da")
+                                version = info.get("app_version")
                                 if isinstance(version, str) and version != self._art_app_version:
                                     self._avatar_cache.clear()
                                     self._art_app_version = version
