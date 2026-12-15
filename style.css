@@ -85,9 +85,15 @@ details form, details ul { margin-top: 12px; }
 :is(.parent-nav, .edit-nav) a:hover { background: #dbe9d4; }
 :is(.parent-nav, .edit-nav) a[aria-current=page] { background: var(--ink); color: white; }
 :is(.parent-nav, .edit-nav) a:focus-visible { outline-offset: -3px; }
-.edit-nav a + a { border-left: 1px solid var(--line); }
-.edit-nav a:first-child { border-radius: 13px 0 0 13px; }
-.edit-nav a:last-child { border-radius: 0 13px 13px 0; }
+.edit-nav a:first-child {
+  grid-column: 1 / -1;
+  font-size: inherit;
+  border-bottom: 1px solid var(--line);
+  border-radius: 13px 13px 0 0;
+}
+.edit-nav a:nth-child(n+3) { border-left: 1px solid var(--line); }
+.edit-nav a:nth-child(2) { border-bottom-left-radius: 13px; }
+.edit-nav a:last-child { border-bottom-right-radius: 13px; }
 
 .history-scroll {
   --history-row-height: 5.5rem;
