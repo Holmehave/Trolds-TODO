@@ -28,7 +28,7 @@ Standardport er `8097`. Brugerdata opbevares i det navngivne Docker-volume `fami
 
 ## Home Assistant – Markedsplads
 
-Tilføj `https://github.com/Holmehave/familieopgaver` som et brugerdefineret integrationsrepository i Markedsplads, og installér **Trolds TODO**. Under **Indstillinger → Enheder og tjenester** angives serveradresse og `HA_TOKEN` fra `.env`.
+Tilføj `https://github.com/Holmehave/Trolds-TODO` som et brugerdefineret integrationsrepository i Markedsplads, og installér **Trolds TODO**. Under **Indstillinger → Enheder og tjenester** angives serveradresse og `HA_TOKEN` fra `.env`.
 
 Læseintegrationen viser coins, opgaver og belønninger. Den interaktive køkkenskærm understøtter opgaver og belønninger med særskilte handlingsnøgler. Dansk og engelsk understøttes på dashboardet.
 
