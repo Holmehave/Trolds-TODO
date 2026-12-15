@@ -339,9 +339,9 @@ def task_form(db, csrf, children, task=None):
     options = {"": tr("Ingen opgave")} | {str(child["id"]): child["name"] for child in children}
     weekdays = "".join(select(f"weekday_{index}", tr(name), options, week.get(index, ""))
                        for index, name in enumerate(WEEKDAYS))
-    body += (f'<fieldset><legend>Tildel til</legend>{checks}'
+    body += (f'<fieldset><legend>{tr("Tildel til")}</legend>{checks}'
              f'<small>{tr("Bruges til engangsopgaver samt daglige og månedlige opgaver.")}</small></fieldset>')
-    body += ('<fieldset><legend>Ugeplan – ét barn pr. ugedag</legend>'
+    body += (f'<fieldset><legend>{tr("Ugeplan – ét barn pr. ugedag")}</legend>'
              f'<p>{tr("Vælg")} <strong>{tr("Ugentligt")}</strong> {tr("under Gentagelse, og fordel opgaven her.")}</p>'
              f'{weekdays}</fieldset>')
     if task:
