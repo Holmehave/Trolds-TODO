@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "17.0-dev.3"
+APP_VERSION = "17.0-dev.4"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -97,6 +97,7 @@ def initialize():
             status TEXT DEFAULT 'pending', request_id TEXT UNIQUE);
         """)
         db.execute("BEGIN IMMEDIATE")
+        db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('language',?)", ("da" if db.execute("SELECT 1 FROM users LIMIT 1").fetchone() else "en",))
         for table, columns in (
             ("users", {"avatar": "TEXT NOT NULL DEFAULT ''"}),
             ("rewards", {"icon": "TEXT NOT NULL DEFAULT ''", "selected_only": "INTEGER NOT NULL DEFAULT 0"}),
@@ -126,9 +127,9 @@ LANGUAGES = {"da": "Dansk", "en": "English", "de": "Deutsch", "sv": "Svenska", "
 
 def system_language(db):
     row = db.execute("SELECT value FROM settings WHERE key='language'").fetchone()
-    return row[0] if row and row[0] in LANGUAGES else "da"
+    return row[0] if row and row[0] in LANGUAGES else "en"
 
-UI_LANGUAGE = ContextVar("ui_language", default="da")
+UI_LANGUAGE = ContextVar("ui_language", default="en")
 TRANSLATIONS = {"en": json.loads((PWA_DIR / "locales/en.json").read_text(encoding="utf-8"))}
 
 def tr(value):
@@ -598,7 +599,7 @@ def parent_editor(db, csrf, children, section):
     current = ' aria-current="page"'
     links = "".join(
         f'<a href="/?fane=brugere&amp;sektion={key}"{current if key == section else ""}>{tr(label)}</a>'
-        for key, label in EDIT_SECTIONS.items()
+        for key, label in sorted(EDIT_SECTIONS.items(), key=lambda item: item[0] != "system")
     )
     navigation = f'<nav class="edit-nav" aria-label="Rediger">{links}</nav>'
     if section == "system":
