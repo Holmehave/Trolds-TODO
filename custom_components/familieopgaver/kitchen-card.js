@@ -1,3 +1,5 @@
+const FO_EN = {foTr(this._data,"Godt klaret!"):"Well done!",foTr(this._data,"Ønske sendt!"):"Request sent!",foTr(this._data,"Belønning godkendt!"):"Reward approved!",foTr(this._data,"Indlæser…"):"Loading…",foTr(this._data,"Barnet blev ikke fundet. Angiv child_name eller child_id i kortets YAML."):"Child not found. Specify child_name or child_id in the card YAML.",foTr(this._data,"Dagens opgaver"):"Today's tasks",foTr(this._data,"Ingen opgaver i dag."):"No tasks today.",foTr(this._data,"Udført"):"Completed",foTr(this._data,"Afventer forældregodkendelse"):"Awaiting parent approval",foTr(this._data,"Indløs belønninger"):"Redeem rewards",foTr(this._data,"Ingen belønninger tilgængelige."):"No rewards available.",foTr(this._data,"Indløs"):"Redeem","Belønning ":"Reward "," af ":" of "};
+const foTr = (data, text) => data?.language === 'en' ? (FO_EN[text] || text) : text;
 /* Familieopgaver child cards: only children act from Home Assistant.
  * Parents review pending chores in the original Familieopgaver app.
  */
@@ -282,7 +284,7 @@ class FamilieopgaverBaseCard extends HTMLElement {
       image.setAttribute("aria-hidden","true");
       overlay.append(image);
     }
-    const label={complete:"Godt klaret!",requested:"Ønske sendt!",approved:"Belønning godkendt!"}[kind];
+    const label={complete:foTr(this._data,"Godt klaret!"),requested:foTr(this._data,"Ønske sendt!"),approved:foTr(this._data,"Belønning godkendt!")}[kind];
     if(!label)return;
     overlay.append(stars,foText("strong",label));
     overlay.setAttribute("role","status");
@@ -298,7 +300,7 @@ class FamilieopgaverBaseCard extends HTMLElement {
     const top=foText("div","", "top");
     top.append(foText("h2",heading));card.append(top);
     if(this._error)card.append(foText("p",this._error,"error"));
-    if(!this._data)card.append(foText("p","Indlæser…","note"));
+    if(!this._data)card.append(foText("p",foTr(this._data,"Indlæser…"),"note"));
     return {card,top};
   }
   getCardSize(){return 4;}
@@ -313,7 +315,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       ? children.find(x=>Number(x.id)===Number(this.config.child_id))
       : children.find(x=>String(x.name).toLocaleLowerCase("da")===String(this.config.child_name||"").toLocaleLowerCase("da"));
     if(!chosen) {
-      card.append(foText("p","Barnet blev ikke fundet. Angiv child_name eller child_id i kortets YAML.","error"));
+      card.append(foText("p",foTr(this._data,"Barnet blev ikke fundet. Angiv child_name eller child_id i kortets YAML."),"error"));
       return;
     }
     // The avatar is served as a data URI from Home Assistant, not directly
@@ -334,7 +336,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     top.append(foText("div",`🪙 ${chosen.coins}`,"coins"));
     const tasksArea=foText("section","","tasks-section");
     card.append(tasksArea);
-    tasksArea.append(foText("h3","Dagens opgaver"));
+    tasksArea.append(foText("h3",foTr(this._data,"Dagens opgaver")));
     const hour=foCurrentAppHour();
     const order={morning:0,midday:1,evening:2,any:3};
     const tasks=(chosen.tasks||[]).filter(task=>foTaskIsVisible(task,hour))
@@ -357,7 +359,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     requestAnimationFrame(updateArrows);
     const previousScroll=this._taskScrollTop||0;
     taskList.addEventListener("scroll",()=>{this._taskScrollTop=taskList.scrollTop;},{passive:true});
-    if(!tasks.length)taskList.append(foText("p","Ingen opgaver i dag.","note"));
+    if(!tasks.length)taskList.append(foText("p",foTr(this._data,"Ingen opgaver i dag."),"note"));
     if(!this._expandedComments)this._expandedComments=new Set();
     for(const task of tasks) {
       const row=foText("div","","item task-item");
@@ -386,11 +388,11 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
       // submission is possible while a parent reviews it.
       if((task.status==="open" && task.visible_now) || task.status==="pending") {
         const pending=task.status==="pending";
-        const done=foButton("Udført",()=>this._action("complete",
+        const done=foButton(foTr(this._data,"Udført"),()=>this._action("complete",
           {child_id:chosen.id,task_id:task.id}),this._busy || pending);
         done.classList.add("task-action");
-        done.setAttribute("aria-label",pending?"Afventer forældregodkendelse":"Udført");
-        done.title=pending?"Afventer forældregodkendelse":"Udført";
+        done.setAttribute("aria-label",pending?foTr(this._data,"Afventer forældregodkendelse"):foTr(this._data,"Udført"));
+        done.title=pending?foTr(this._data,"Afventer forældregodkendelse"):foTr(this._data,"Udført");
         // Asset comes from the actual Familieopgaver application over its
         // API. Preserve the text button when an older backend has no icon.
         const image=this._data.complete_icon_image;
@@ -414,12 +416,12 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
     taskList.scrollTop=previousScroll;
     const rewardsArea=foText("section","","rewards-section");
     card.append(rewardsArea);
-    rewardsArea.append(foText("h3","Indløs belønninger"));
+    rewardsArea.append(foText("h3",foTr(this._data,"Indløs belønninger")));
     const rewards=(this._data.rewards||[]).filter(r=>r.active &&
       (r.eligible_child_ids||[]).includes(chosen.id));
     if(!rewards.length) {
       this._selectedRewardId=null;
-      rewardsArea.append(foText("p","Ingen belønninger tilgængelige.","note"));
+      rewardsArea.append(foText("p",foTr(this._data,"Ingen belønninger tilgængelige."),"note"));
     } else {
       // Keep each child's current selection across data updates and button
       // redraws. Fall back gracefully when an eligible reward disappears.
@@ -435,7 +437,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         selected=Math.max(0,Math.min(rewards.length-1,index));
         this._selectedRewardId=rewards[selected].id;
         track.style.transform="translateX(-"+selected*100+"%)";
-        carousel.setAttribute("aria-label","Belønning "+(selected+1)+" af "+rewards.length);
+        carousel.setAttribute("aria-label",foTr(this._data,"Belønning ")+(selected+1)+foTr(this._data," af ")+rewards.length);
         [...dots.children].forEach((dot,i)=>{
           dot.classList.toggle("current",i===selected);
           dot.setAttribute("aria-current",String(i===selected));
@@ -447,7 +449,7 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         const heading=foText("div","","task-heading");
         heading.append(foEntryTitle(reward.title,reward.icon_image),foText("span","🪙 "+reward.cost,"task-reward"));
         row.append(heading);
-      const redeem=foButton("Indløs",()=>this._action("redeem",
+      const redeem=foButton(foTr(this._data,"Indløs"),()=>this._action("redeem",
         {child_id:chosen.id,reward_id:reward.id}),
         this._busy || chosen.coins<reward.cost ||
         (this._data.redemptions?.items||[]).some(item=>
@@ -462,8 +464,8 @@ class FamilieopgaverChildCard extends FamilieopgaverBaseCard {
         trollCoin.setAttribute("aria-hidden","true");
         redeem.replaceChildren(trollCoin);
         redeem.classList.add("action-icon-button");
-        redeem.setAttribute("aria-label",`Indløs ${reward.title}`);
-        redeem.title=`Indløs ${reward.title}`;
+        redeem.setAttribute("aria-label",`${foTr(this._data,"Indløs")} ${reward.title}`);
+        redeem.title=`${foTr(this._data,"Indløs")} ${reward.title}`;
       }
       row.append(redeem);
         track.append(row);
@@ -581,6 +583,6 @@ if(!customElements.get("familieopgaver-family-card"))
 
 window.customCards=window.customCards||[];
 window.customCards.push(
-  {type:"familieopgaver-family-card",name:"Familieopgaver – fuld skærm",description:"Responsivt dashboard for alle børn med Fluvy-design."},
-  {type:"familieopgaver-child-card",name:"Familieopgaver – barn",description:"Avatar, dagens opgaver og belønninger. Godkendelser foretages i Familieopgaver."}
+  {type:"familieopgaver-family-card",name:"Trolds TODO – full screen",description:"Responsivt dashboard for alle børn med Fluvy-design."},
+  {type:"familieopgaver-child-card",name:"Trolds TODO – child",description:"Avatar, dagens opgaver og belønninger. Godkendelser foretages i Familieopgaver."}
 );
