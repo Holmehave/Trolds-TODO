@@ -223,7 +223,7 @@ TASK_COMMENT_LIMIT = 1000
 
 
 def coin_amount(amount, label="Coins"):
-    return (f'<span class="coin-amount"><span class="visually-hidden">{label}: </span>{amount}'
+    return (f'<span class="coin-amount"><span class="visually-hidden">{tr(label)}: </span>{amount}'
             '<img src="/pwa/coin.webp" alt="" width="24" height="24"></span>')
 
 
@@ -304,14 +304,14 @@ def art_picker(group, current=""):
         f'{" checked" if key == current else ""}><span>{artwork(key)}{e(tr(name))}</span></label>'
         for key, name in options.items()
     )
-    return f'<details><summary>{title}</summary><fieldset class="art-picker"><legend>{title}</legend>{choices}</fieldset></details>'
+    return f'<details><summary>{tr(title)}</summary><fieldset class="art-picker"><legend>{tr(title)}</legend>{choices}</fieldset></details>'
 
 
 def task_form(db, csrf, children, task=None):
     values = dict(task) if task else {"title": "", "coins": 5, "approval": 0,
                                      "scheduled_day": today(), "repeat": "once", "period": "any"}
     body = field("title", "Opgavens navn", attrs=f'maxlength="120" value="{e(values["title"])}"')
-    body += (f'<label>Kommentar (valgfri)<textarea name="comment" rows="3" maxlength="{TASK_COMMENT_LIMIT}">'
+    body += (f'<label>{tr("Kommentar (valgfri)")}<textarea name="comment" rows="3" maxlength="{TASK_COMMENT_LIMIT}">'
              f'{e(values.get("comment", ""))}</textarea></label>')
     body += field("coins", "Coins", "number", f'min="0" max="1000" value="{values["coins"]}"')
     scheduled = values["scheduled_day"] or ""
@@ -342,7 +342,7 @@ def task_form(db, csrf, children, task=None):
     body += (f'<fieldset><legend>Tildel til</legend>{checks}'
              f'<small>{tr("Bruges til engangsopgaver samt daglige og månedlige opgaver.")}</small></fieldset>')
     body += ('<fieldset><legend>Ugeplan – ét barn pr. ugedag</legend>'
-             f'<p>Vælg <strong>{tr("Ugentligt")}</strong> under Gentagelse, og fordel opgaven her.</p>'
+             f'<p>{tr("Vælg")} <strong>{tr("Ugentligt")}</strong> {tr("under Gentagelse, og fordel opgaven her.")}</p>'
              f'{weekdays}</fieldset>')
     if task:
         return action(csrf, "edit-task", "Gem opgave", hidden("id", task["id"]), body)
@@ -382,7 +382,7 @@ def history_card(db):
         WHERE c.status='done' ORDER BY solved_date DESC,c.rowid DESC"""):
         shown = date.fromisoformat(item["solved_date"]).strftime("%d.%m.%Y") if item["solved_date"] else "Dato ukendt"
         rows.append(f'<li><div><strong>{e(item["title"])}</strong><small>{e(item["name"])} · {shown}</small></div></li>')
-    content = '<ul class="no-row-dividers">' + "".join(rows) + '</ul>' if rows else '<p>Ingen løste opgaver endnu.</p>'
+    content = '<ul class="no-row-dividers">' + "".join(rows) + '</ul>' if rows else f'<p>{tr("Ingen løste opgaver endnu.")}</p>'
     if len(rows) > 5:
         content = f'<div class="history-scroll" tabindex="0" role="region" aria-label="Løste opgaver">{content}</div>'
     return card("Opgavehistorik", content, green_heading=True)
@@ -444,11 +444,11 @@ def parent_overview(db, csrf, children):
         shown_date = f" · {completed_on}" if completed_on else ""
         heading = f'<strong>{e(item["display_title"])}</strong><small>{e(item["name"])}{shown_date}</small>'
         pending.append(f'<li>{task_disclosure(heading, item["comment"])}<div class="buttons">{buttons}</div></li>')
-    approvals = '<ul>' + "".join(pending) + '</ul>' if pending else '<p>Ingen opgaver afventer godkendelse.</p>'
+    approvals = '<ul>' + "".join(pending) + '</ul>' if pending else f'<p>{tr("Ingen opgaver afventer godkendelse.")}</p>'
     current = datetime.now(TZ).date()
     overview = "".join(member_overview(db, child, csrf, current) for child in children)
     return (card("Til godkendelse", approvals, green_heading=True)
-            + '<div class="grid">' + (overview or '<p>Der er ingen børnebrugere endnu.</p>') + '</div>')
+            + '<div class="grid">' + (overview or f'<p>{tr("Der er ingen børnebrugere endnu.")}</p>') + '</div>')
 
 
 def task_heading(task):
@@ -457,13 +457,13 @@ def task_heading(task):
 
 
 def edit_tasks(db, csrf, children):
-    create_task = task_form(db, csrf, children) if children else '<p>Opret en børnebruger for at tildele opgaver.</p>'
+    create_task = task_form(db, csrf, children) if children else f'<p>{tr("Opret en børnebruger for at tildele opgaver.")}</p>'
     tasks = []
     for item in db.execute("SELECT * FROM tasks WHERE active=1 ORDER BY id DESC"):
         archive = action(csrf, "archive-task", "Arkivér", hidden("id", item["id"]), quiet=True)
         edit = task_form(db, csrf, children, item)
         tasks.append(f'<details class="active-task"><summary class="coin-row">{task_heading(item)}</summary>{edit}{archive}</details>')
-    return ('<div class="grid">' + card("Rediger opgaver", "".join(tasks) or '<p>Ingen aktive opgaver.</p>', green_heading=True)
+    return ('<div class="grid">' + card("Rediger opgaver", "".join(tasks) or f'<p>{tr("Ingen aktive opgaver.")}</p>', green_heading=True)
             + card("Opret opgave", create_task, green_heading=True) + '</div>')
 
 
@@ -478,9 +478,9 @@ def parent_tasks(db):
             tasks.append(f'<div class="coin-row task-title">{heading}</div>')
     archived = "".join(f'<li>{e(item["title"])}</li>' for item in db.execute(
         "SELECT title FROM tasks WHERE active=0 ORDER BY id DESC"))
-    archive_card = (card("Arkiverede opgaver", f'<details><summary>Se arkivet</summary><ul>{archived}</ul></details>')
+    archive_card = (card("Arkiverede opgaver", f'<details><summary>{tr("Se arkivet")}</summary><ul>{archived}</ul></details>')
                     if archived else "")
-    return ('<div class="grid">' + card("Aktive opgaver", "".join(tasks) or '<p>Ingen aktive opgaver.</p>', green_heading=True)
+    return ('<div class="grid">' + card("Aktive opgaver", "".join(tasks) or f'<p>{tr("Ingen aktive opgaver.")}</p>', green_heading=True)
             + history_card(db) + archive_card + '</div>')
 
 
@@ -518,7 +518,7 @@ def edit_rewards(db, csrf, children):
         archive = action(csrf, "archive-reward", "Arkivér", hidden("id", item["id"]), quiet=True)
         rewards.append(f'<details class="active-reward"><summary class="coin-row">{title}'
                        f'{coin_amount(item["cost"])}</summary>{edit}{archive}</details>')
-    return ('<div class="grid">' + card("Rediger belønninger", "".join(rewards) or '<p>Ingen aktive belønninger.</p>', green_heading=True)
+    return ('<div class="grid">' + card("Rediger belønninger", "".join(rewards) or f'<p>{tr("Ingen aktive belønninger.")}</p>', green_heading=True)
             + card("Opret belønning", reward_form(db, csrf, children), green_heading=True) + '</div>')
 
 
@@ -540,7 +540,7 @@ def parent_rewards(db, csrf, children):
             pending.append(f'<li class="coin-row"><div>{title}{information}</div>{coin_amount(item["paid"])}<div class="buttons">{buttons}</div></li>')
         else:
             finished.append(f'<li class="coin-row"><div>{title}{information}</div>{coin_amount(item["paid"])}</li>')
-    redemptions = '<ul class="no-row-dividers">' + "".join(pending) + '</ul>' if pending else '<p>Ingen belønninger afventer udlevering.</p>'
+    redemptions = '<ul class="no-row-dividers">' + "".join(pending) + '</ul>' if pending else f'<p>{tr("Ingen belønninger afventer udlevering.")}</p>'
     if finished:
         redemptions += f'<details><summary>{tr("Se afsluttede indløsninger")}</summary><ul class="no-row-dividers">' + "".join(finished) + '</ul></details>'
     active = []
@@ -551,7 +551,7 @@ def parent_rewards(db, csrf, children):
             selected = {row["child_id"] for row in db.execute(
                 "SELECT child_id FROM reward_children WHERE reward_id=?", (item["id"],))}
             eligible = [child for child in children if not item["selected_only"] or child["id"] in selected]
-            audience = ", ".join(child["name"] for child in eligible) or "Ingen børn"
+            audience = ", ".join(child["name"] for child in eligible) or tr("Ingen børn")
             key = hidden("id", item["id"])
             recipients = []
             for child in eligible:
@@ -562,20 +562,20 @@ def parent_rewards(db, csrf, children):
                 request = key + hidden("child", child["id"]) + hidden("request_id", secrets.token_hex(16))
                 recipients.append(action(csrf, "parent-redeem", label, request, button_class="reward-recipient",
                                          disabled=child["coins"] < item["cost"]))
-            redeem = "".join(recipients) or '<p>Ingen børn kan indløse belønningen.</p>'
+            redeem = "".join(recipients) or f'<p>{tr("Ingen børn kan indløse belønningen.")}</p>'
             active.append(
                 f'<details class="active-reward"><summary class="coin-row">'
                 f'<div>{title}<small>{e(audience)}</small></div>{coin_amount(item["cost"])}</summary>'
                 f'<div class="reward-actions">'
-                f'<div class="reward-recipients" role="group" aria-label="Indløs {e(item["title"])} for">{redeem}</div>'
+                f'<div class="reward-recipients" role="group" aria-label="{tr("Indløs")} {e(item["title"])} {tr("for")}">{redeem}</div>'
                 '</div></details>'
             )
         else:
             archived.append(f'<li class="coin-row">{title}{coin_amount(item["cost"])}</li>')
-    archive_card = card("Arkiverede belønninger", '<details><summary>Se arkivet</summary><ul>' +
+    archive_card = card("Arkiverede belønninger", f'<details><summary>{tr("Se arkivet")}</summary><ul>' +
                         "".join(archived) + '</ul></details>') if archived else ""
     return ('<div class="grid">' + card("Indløsninger", redemptions, green_heading=True)
-            + card("Aktive belønninger", "".join(active) or '<p>Ingen aktive belønninger.</p>', green_heading=True)
+            + card("Aktive belønninger", "".join(active) or f'<p>{tr("Ingen aktive belønninger.")}</p>', green_heading=True)
             + archive_card + '</div>')
 
 
@@ -632,7 +632,7 @@ def child_view(db, user, csrf):
     rewards = []
     for reward in available_rewards(db, user["id"]):
         title = e(reward["title"])
-        label = f'<span class="visually-hidden">Indløs {title}. </span>{coin_amount(reward["cost"], "Pris i coins")}'
+        label = f'<span class="visually-hidden">{tr("Indløs")} {title}. </span>{coin_amount(reward["cost"], "Pris i coins")}'
         key = hidden("id", reward["id"]) + hidden("request_id", secrets.token_hex(16))
         pending = db.execute("""SELECT 1 FROM redemptions
             WHERE child_id=? AND reward_id=? AND status='requested'""",
@@ -644,7 +644,7 @@ def child_view(db, user, csrf):
         )
         rewards.append(f'<li class="child-reward"><strong class="with-art">{artwork(reward["icon"])}{title}</strong>{button}</li>')
     return ('<div class="grid child-grid">' + card("Mine opgaver", task_rows(db, user, csrf), green_heading=True)
-            + card("Belønninger", '<ul>' + "".join(rewards) + '</ul>' if rewards else '<p>Der er ingen belønninger endnu.</p>', green_heading=True)
+            + card("Belønninger", '<ul>' + "".join(rewards) + '</ul>' if rewards else f'<p>{tr("Der er ingen belønninger endnu.")}</p>', green_heading=True)
             + '</div>')
 
 
@@ -697,7 +697,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             hero = ""
             if not user["parent"]:
-                hero = f'<h1 class="with-art">{artwork(user["avatar"])}Hej, {e(user["name"])}</h1>'
+                hero = f'<h1 class="with-art">{artwork(user["avatar"])}{tr("Hej")}, {e(user["name"])}</h1>'
                 hero += f'<p class="balance">{coin_amount(user["coins"], "Saldo i coins")}</p>'
             topbar = ""
             content = parent_view(db, csrf, tab, section) if user["parent"] else child_view(db, user, csrf)
@@ -1206,7 +1206,7 @@ def save_task(db, route, get, form, title):
         raise ValueError("Vælg i dag eller en fremtidig dato til engangsopgaven.")
     comment = original["comment"] if task_id is not None and "comment" not in form else get("comment").strip()
     if len(comment) > TASK_COMMENT_LIMIT:
-        raise ValueError(f"Kommentaren må højst være {TASK_COMMENT_LIMIT} tegn.")
+        raise ValueError(tr("Kommentaren må højst være {limit} tegn.").format(limit=TASK_COMMENT_LIMIT))
     values = (title, number(get("coins"), 0, 1000), bool(get("approval")),
               repeat != "once", day or None, repeat, period, art_choice("task", get("icon")), comment)
     if task_id is None:
@@ -1245,7 +1245,7 @@ def update_user(db, route, user_id, get):
         password = get("password")
         minimum = 12 if account["parent"] else 8
         if not minimum <= len(password) <= 256:
-            raise ValueError(f"Brug en adgangskode på {minimum}–256 tegn.")
+            raise ValueError(tr("Brug en adgangskode på {minimum}–256 tegn.").format(minimum=minimum))
         salt = secrets.token_bytes(16)
         db.execute("UPDATE users SET salt=?,password=? WHERE id=?", (salt, password_hash(password, salt), user_id))
         db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
