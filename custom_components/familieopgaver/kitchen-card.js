@@ -562,12 +562,15 @@ class FamilieopgaverFamilyCard extends HTMLElement {
         type:"familieopgaver/data",...(this.config.entry_id?{entry_id:this.config.entry_id}:{})
       });
       this._data=data;this._lastFetch=Date.now();
+      const serialized=JSON.stringify(data);
       for(const child of this._children) {
+        const needsRender=Boolean(child._error) ||
+          JSON.stringify(child._data)!==serialized;
         child._hass=this._hass;
         child._data=data;
         child._lastFetch=this._lastFetch;
         child._error="";
-        child._render();
+        if(needsRender)child._render();
       }
     } catch(e) {
       for(const child of this._children){
