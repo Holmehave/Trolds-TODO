@@ -1,3 +1,4 @@
+from contextvars import ContextVar
 import hashlib
 import hmac
 import json
@@ -15,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "17.0-dev.1"
+APP_VERSION = "17.0-dev.2"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -127,6 +128,12 @@ def system_language(db):
     row = db.execute("SELECT value FROM settings WHERE key='language'").fetchone()
     return row[0] if row and row[0] in LANGUAGES else "da"
 
+UI_LANGUAGE = ContextVar("ui_language", default="da")
+TRANSLATIONS = {"en": json.loads((PWA_DIR / "locales/en.json").read_text(encoding="utf-8"))}
+
+def tr(value):
+    return TRANSLATIONS.get(UI_LANGUAGE.get(), {}).get(value, value)
+
 def today():
     return datetime.now(TZ).date().isoformat()
 
@@ -191,14 +198,14 @@ def e(value):
 
 
 def field(name, label, kind="text", attrs=""):
-    return f'<label>{label}<input name="{name}" type="{kind}" required {attrs}></label>'
+    return f'<label>{tr(label)}<input name="{name}" type="{kind}" required {attrs}></label>'
 
 
 def action(csrf, route, label, fields="", body="", quiet=False, *, button_class="", disabled=False):
     css_class = "quiet" if quiet else button_class
     return f'''<form method="post" action="/{route}">
     <input type="hidden" name="csrf" value="{csrf}">{fields}{body}
-    <button class="{css_class}"{' disabled' if disabled else ''}>{label}</button></form>'''
+    <button class="{css_class}"{' disabled' if disabled else ''}>{tr(label)}</button></form>'''
 
 
 def hidden(name, value):
@@ -207,7 +214,7 @@ def hidden(name, value):
 
 def card(title, content, *, green_heading=False):
     heading = ' class="green-heading"' if green_heading else ''
-    return f'<section><h2{heading}>{title}</h2>{content}</section>'
+    return f'<section><h2{heading}>{tr(title)}</h2>{content}</section>'
 
 
 LABELS = {"open": "Åben", "pending": "Afventer godkendelse", "done": "Klaret", "planned": "Planlagt"}
@@ -239,14 +246,14 @@ def task_list(tasks, child, csrf, day, *, parent=False, week_view=False, empty="
                 control = action(csrf, "parent-complete", "Godkend som løst", key + hidden("child", child["id"]))
             else:
                 control = action(csrf, "complete", "Markér klaret", key)
-        period = PERIODS[task["period"]][0]
-        status = LABELS[task["status"]]
+        period = tr(PERIODS[task["period"]][0])
+        status = tr(LABELS[task["status"]])
         title = f'<strong class="with-art">{artwork(task["icon"])}{e(task["title"])}</strong>'
         metadata = f'{period} · {status}'
         if parent and not week_view:
-            frequency = REPEATS[task["repeat"]]
+            frequency = tr(REPEATS[task["repeat"]])
             if task["weekdays"]:
-                days = [name for index, name in enumerate(WEEKDAYS) if task["weekdays"] & (1 << index)]
+                days = [tr(name) for index, name in enumerate(WEEKDAYS) if task["weekdays"] & (1 << index)]
                 frequency += " · " + ", ".join(days)
             metadata = f'{frequency} · {period}'
             if task["status"] != "open":
@@ -254,7 +261,7 @@ def task_list(tasks, child, csrf, day, *, parent=False, week_view=False, empty="
         task_content = task_disclosure(f'{title}<small>{metadata}</small>', task["comment"])
         rows.append(f'<li class="coin-row">{task_content}{coin_amount(task["coins"])}{control}</li>')
     if not rows:
-        return f'<p>{empty}</p>'
+        return f'<p>{tr(empty)}</p>'
     list_class = ' class="no-row-dividers"' if parent else ''
     return f'<ul{list_class}>' + "".join(rows) + '</ul>'
 
@@ -271,7 +278,7 @@ def select(name, label, choices, selected):
         f'<option value="{e(value)}"{" selected" if value == selected else ""}>{e(text)}</option>'
         for value, text in choices.items()
     )
-    return f'<label>{label}<select name="{name}">{options}</select></label>'
+    return f'<label>{tr(label)}<select name="{name}">{options}</select></label>'
 
 
 def artwork(key):
@@ -293,7 +300,7 @@ def art_picker(group, current=""):
     options = {"": "Ingen avatar" if avatar else "Intet ikon"} | ART[group]
     choices = "".join(
         f'<label><input type="radio" name="{field_name}" value="{key}"'
-        f'{" checked" if key == current else ""}><span>{artwork(key)}{e(name)}</span></label>'
+        f'{" checked" if key == current else ""}><span>{artwork(key)}{e(tr(name))}</span></label>'
         for key, name in options.items()
     )
     return f'<details><summary>{title}</summary><fieldset class="art-picker"><legend>{title}</legend>{choices}</fieldset></details>'
@@ -414,7 +421,7 @@ def member_overview(db, child, csrf, current):
         shown_date = date_in_week.strftime("%d.%m.")
         label = " · I dag" if date_in_week == current else ""
         rows = task_list(tasks, child, csrf, day, parent=True, week_view=True, empty="Ingen opgaver")
-        week.append(f'<div class="week-day"><h4>{weekday} {shown_date}{label}</h4>{rows}</div>')
+        week.append(f'<div class="week-day"><h4>{tr(weekday)} {shown_date}{label}</h4>{rows}</div>')
     daily = task_list(tasks_for(db, child["id"], today), child, csrf, today,
                       parent=True, empty="Ingen opgaver i dag")
     name = f'<span class="with-art">{artwork(child["avatar"])}{e(child["name"])}</span>'
@@ -520,7 +527,7 @@ def parent_rewards(db, csrf, children):
     for item in db.execute("""SELECT d.*,COALESCE(u.name,'Slettet medlem') AS name FROM redemptions d
         JOIN users u ON u.id=d.child_id ORDER BY d.id DESC"""):
         title = f'<strong class="with-art">{artwork(item["icon"])}{e(item["title"])}</strong>'
-        information = f'<small>{e(item["name"])} · {e(item["day"])} · {REDEMPTION_STATUS[item["status"]]}</small>'
+        information = f'<small>{e(item["name"])} · {e(item["day"])} · {tr(REDEMPTION_STATUS[item["status"]])}</small>'
         if item["status"] == "requested":
             key = hidden("id", item["id"])
             buttons = (action(csrf, "approve-redeem", "Godkend", key)
@@ -590,7 +597,7 @@ def parent_users(db, csrf):
 def parent_editor(db, csrf, children, section):
     current = ' aria-current="page"'
     links = "".join(
-        f'<a href="/?fane=brugere&amp;sektion={key}"{current if key == section else ""}>{label}</a>'
+        f'<a href="/?fane=brugere&amp;sektion={key}"{current if key == section else ""}>{tr(label)}</a>'
         for key, label in EDIT_SECTIONS.items()
     )
     navigation = f'<nav class="edit-nav" aria-label="Rediger">{links}</nav>'
@@ -606,7 +613,7 @@ def parent_editor(db, csrf, children, section):
 def parent_view(db, csrf, tab="overblik", section="medlemmer"):
     current = ' aria-current="page"'
     links = "".join(
-        f'<a href="/?fane={key}"{current if key == tab else ""}>{label}</a>'
+        f'<a href="/?fane={key}"{current if key == tab else ""}>{tr(label)}</a>'
         for key, label in PARENT_TABS.items()
     )
     navigation = f'<nav class="parent-nav" aria-label="Forældrefaner">{links}</nav>'
@@ -676,6 +683,7 @@ class Handler(BaseHTTPRequestHandler):
         return {key: item.value for key, item in jar.items()}
 
     def page(self, db, user=None, csrf="", message="", status=200, tab="overblik", section="medlemmer", celebration=None):
+        UI_LANGUAGE.set(system_language(db))
         headers = []
         if user is None:
             csrf = secrets.token_urlsafe(32)
@@ -697,7 +705,7 @@ class Handler(BaseHTTPRequestHandler):
                 footer_class = "logout-footer" if user["parent"] else "logout-footer child-logout"
                 content += f'<footer class="{footer_class}">{logout}</footer>'
         hero_block = f'<div class="hero">{hero}</div>' if hero else ""
-        error = f'<p role="alert" class="error">{e(message)}</p>' if message else ""
+        error = f'<p role="alert" class="error">{e(tr(message))}</p>' if message else ""
         refresh = ""
         if user is not None and not user["parent"]:
             now = datetime.now(TZ)
@@ -713,9 +721,9 @@ class Handler(BaseHTTPRequestHandler):
                 f'<div class="celebration celebration-{celebration}" role="status" aria-live="polite">'
                 f'<div class="celebration-stars" aria-hidden="true">✦ ✨ ✦</div>'
                 f'<img src="/pwa/celebration-{celebration}.webp" alt="" width="210" height="210">'
-                f'<strong>{heading}</strong></div>'
+                f'<strong>{tr(heading)}</strong></div>'
             )
-        html = f'''<!doctype html><html lang="da"><head><meta charset="utf-8">
+        html = f'''<!doctype html><html lang="{UI_LANGUAGE.get() if UI_LANGUAGE.get() in TRANSLATIONS else 'da'}"><head><meta charset="utf-8">
         {refresh}<meta name="viewport" content="width=device-width,initial-scale=1">
         <meta name="theme-color" content="#18372f"><title>Trolds TODO</title>
         <link rel="manifest" href="/pwa/manifest.webmanifest">
