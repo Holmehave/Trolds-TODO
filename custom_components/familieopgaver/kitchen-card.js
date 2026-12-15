@@ -11,7 +11,7 @@ const FO_STYLE = `
   box-sizing:border-box;
   height:100%;
   min-width:0;
-  font-size:clamp(18px,1.2vw,23px);
+  font-size:clamp(14.4px,.96vw,18.4px);
   color:var(--fluvy-text,var(--primary-text-color));
   font-family:var(--paper-font-body1_-_font-family,inherit);
   --fo-surface:var(--fluvy-card,var(--ha-card-background,var(--card-background-color)));
@@ -36,8 +36,8 @@ ha-card{
   border-radius:var(--fluvy-radius-card,var(--ha-card-border-radius,20px));
   box-shadow:var(--ha-card-box-shadow,none);
 }
-h2{font-size:clamp(28px,2vw,38px);font-weight:750;margin:0;line-height:1.13}
-h3{margin:20px 0 10px;font-size:clamp(21px,1.4vw,27px);font-weight:700}
+h2{font-size:clamp(22.4px,1.6vw,30.4px);font-weight:750;margin:0;line-height:1.13}
+h3{margin:20px 0 10px;font-size:clamp(16.8px,1.12vw,21.6px);font-weight:700}
 .identity{display:flex;align-items:center;gap:16px;min-width:0}
 .avatar{width:clamp(76px,5.2vw,102px);height:clamp(76px,5.2vw,102px);flex-shrink:0;object-fit:contain;border-radius:50%;background:transparent;border:0}
 .avatar-fallback{display:grid;place-items:center;font-size:2rem;font-weight:700;background:var(--fo-quiet);border:1px solid var(--fo-line)}
@@ -54,10 +54,10 @@ h3{margin:20px 0 10px;font-size:clamp(21px,1.4vw,27px);font-weight:700}
 .task-info{flex:1;min-width:0;overflow-wrap:anywhere}
 .task-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .task-heading .entry-title{flex:1;min-width:0}
-.task-reward{flex-shrink:0;white-space:nowrap;font-size:clamp(18px,1.2vw,23px);font-weight:650;color:var(--fo-accent)}
+.task-reward{flex-shrink:0;white-space:nowrap;font-size:clamp(14.4px,.96vw,18.4px);font-weight:650;color:var(--fo-accent)}
 .task-comment{margin:5px 0 0 0;padding:0;border:0;background:transparent;color:var(--fluvy-muted,var(--secondary-text-color));
   min-height:30px;min-width:0;width:100%;display:flex;align-items:center;gap:4px;
-  cursor:pointer;text-align:left;font:inherit;font-size:clamp(16px,1.05vw,20px);font-weight:400}
+  cursor:pointer;text-align:left;font:inherit;font-size:clamp(12.8px,.84vw,16px);font-weight:400}
 .task-comment .comment-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .task-comment.expanded .comment-text{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
 .task-comment .comment-chevron{flex-shrink:0;font-size:1.15rem;line-height:1}
@@ -83,13 +83,13 @@ h3{margin:20px 0 10px;font-size:clamp(21px,1.4vw,27px);font-weight:700}
 
 .item>div:first-child{min-width:0;overflow-wrap:anywhere}
 @media(min-width:700px) and (max-width:1450px){.top{align-items:flex-start}.coins{font-size:1.1rem}}
-.coins{font-weight:750;font-size:clamp(25px,1.7vw,32px);white-space:nowrap;color:var(--fo-accent)}
+.coins{font-weight:750;font-size:clamp(20px,1.36vw,25.6px);white-space:nowrap;color:var(--fo-accent)}
 .item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--fo-line)}
 .item:last-child{border-bottom:0}
 .entry-title{display:flex;align-items:center;gap:12px;min-width:0}
 .entry-art{width:clamp(63px,4.5vw,81px);height:clamp(63px,4.5vw,81px);object-fit:contain;flex-shrink:0;background:transparent}
 .entry-title .name{min-width:0;overflow-wrap:anywhere}
-.name{font-weight:650;font-size:clamp(19px,1.25vw,24px);line-height:1.3}
+.name{font-weight:650;font-size:clamp(15.2px,1vw,19.2px);line-height:1.3}
 .meta{font-size:.94rem;color:var(--fluvy-muted,var(--secondary-text-color));margin-top:5px}
 button{
   border:1px solid var(--fluvy-accent-fill-border,var(--fo-accent));
@@ -144,14 +144,14 @@ button:focus-visible,summary:focus-visible{
 }
 button:disabled{opacity:.42;cursor:default}
 .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.note{font-size:clamp(18px,1.2vw,23px);color:var(--fluvy-muted,var(--secondary-text-color))}
+.note{font-size:clamp(14.4px,.96vw,18.4px);color:var(--fluvy-muted,var(--secondary-text-color))}
 .error{color:var(--fluvy-danger,var(--error-color,#b00020))}
 details{max-width:100%}
 summary{cursor:pointer;color:var(--fo-accent)}
 .pill{font-size:.92rem;color:var(--fluvy-warning,var(--warning-color,var(--secondary-text-color)))}
 @media (max-width:430px){
   .avatar{width:72px;height:72px}
-  h2{font-size:26px}
+  h2{font-size:20.8px}
   ha-card{padding:16px}
   .item{flex-wrap:wrap}
   .item>button{margin-left:auto}
