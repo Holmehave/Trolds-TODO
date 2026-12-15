@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "17.0-dev.4"
+APP_VERSION = "17.0"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -123,7 +123,7 @@ def initialize():
             add_user(db, os.getenv("ADMIN_NAME", "admin"), os.getenv("ADMIN_PASSWORD", ""), True)
 
 
-LANGUAGES = {"da": "Dansk", "en": "English", "de": "Deutsch", "sv": "Svenska", "nb": "Norsk", "fr": "Français", "es": "Español"}
+LANGUAGES = {"da": "Dansk", "en": "English"}
 
 def system_language(db):
     row = db.execute("SELECT value FROM settings WHERE key='language'").fetchone()
