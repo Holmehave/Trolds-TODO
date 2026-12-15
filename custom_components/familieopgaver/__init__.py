@@ -123,6 +123,7 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
         self.url = entry.data[CONF_URL].rstrip("/")
         self.token = entry.data[CONF_API_TOKEN]
         self._avatar_cache: dict[str, str] = {}
+        self._art_app_version = None
 
     async def _async_update_data(self) -> dict:
         session = async_get_clientsession(self.hass)
@@ -138,6 +139,16 @@ class FamilieopgaverCoordinator(DataUpdateCoordinator[dict]):
                     payload = await response.json(content_type=None)
                     if not isinstance(payload, dict) or not isinstance(payload.get("members"), list):
                         raise UpdateFailed("Unexpected API response")
+                    # Refresh cached artwork when the app version changes.
+                    try:
+                        async with session.get(f"{self.url}/api/v1", headers={"Authorization": f"Bearer {self.token}"}) as metadata:
+                            if metadata.status == 200:
+                                version = (await metadata.json(content_type=None)).get("app_version")
+                                if isinstance(version, str) and version != self._art_app_version:
+                                    self._avatar_cache.clear()
+                                    self._art_app_version = version
+                    except (aiohttp.ClientError, TimeoutError, ValueError, AttributeError):
+                        _LOGGER.debug("Unable to check app artwork version")
                     # App avatars are private relative PWA paths. Fetch and embed
                     # them server-side so HTTPS dashboards never load HTTP images.
                     # Never expose authentication tokens or app server URLs to the browser.
