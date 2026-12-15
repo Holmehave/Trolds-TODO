@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Forbind Familieopgaver",
-        "description": "Angiv adresse og API-nøgle til din Familieopgaver-server.",
+        "title": "Forbind Trolds TODO",
+        "description": "Angiv adresse og API-nøgle til din Trolds TODO-server.",
         "data": {
           "url": "Serveradresse",
           "api_token": "API-nøgle"
