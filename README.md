@@ -37,6 +37,8 @@ The integration exposes coins, chores and rewards. Interactive child and family 
 
 Existing integration identifiers and card types remain unchanged for compatibility.
 
+See the [Home Assistant dashboard setup guide](docs/home-assistant-dashboard.md) for copy-and-paste YAML examples, touchscreen setup and troubleshooting.
+
 ## REST API
 
 ```bash
