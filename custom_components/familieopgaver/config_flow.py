@@ -72,7 +72,7 @@ class FamilieopgaverConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "cannot_connect"
                 if not errors:
                     return self.async_create_entry(
-                        title="Familieopgaver",
+                        title="Trolds TODO",
                         data={CONF_URL: url, CONF_API_TOKEN: token},
                     )
         schema = vol.Schema(
