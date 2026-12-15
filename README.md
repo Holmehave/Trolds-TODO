@@ -52,4 +52,4 @@ Never commit environment files, credentials, databases, backups or private certi
 
 ## Development status
 
-Version 17 is in development. Danish and English localization is being implemented; translation coverage and Home Assistant compatibility still require testing. Additional languages are planned. Licensing is pending a review of code and artwork rights; public repository access does not imply an open-source license.
+Version 17.0 supports Danish and English, with English as the default for new installations. The PWA includes new installation icons. Home Assistant integration 1.5.9 supports both languages. Additional languages are planned. Licensing is pending a review of code and artwork rights; public repository access does not imply an open-source license.
