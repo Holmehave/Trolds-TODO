@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-APP_VERSION = "16.6-beta.3"
+APP_VERSION = "17.0-dev.1"
 DB = Path(os.getenv("DB_PATH", "data/familie.sqlite3"))
 TZ = ZoneInfo(os.getenv("TZ", "Europe/Copenhagen"))
 API_KEY = os.getenv("HA_TOKEN", "")
@@ -64,6 +64,7 @@ def initialize():
     with closing(connect()) as db, db:
         db.executescript("""
         PRAGMA journal_mode=WAL;
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS users(
             id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE,
             salt BLOB, password TEXT, parent INTEGER, coins INTEGER NOT NULL DEFAULT 0);
@@ -119,6 +120,12 @@ def initialize():
         if not db.execute("SELECT 1 FROM users WHERE parent=1").fetchone():
             add_user(db, os.getenv("ADMIN_NAME", "admin"), os.getenv("ADMIN_PASSWORD", ""), True)
 
+
+LANGUAGES = {"da": "Dansk", "en": "English", "de": "Deutsch", "sv": "Svenska", "nb": "Norsk", "fr": "Français", "es": "Español"}
+
+def system_language(db):
+    row = db.execute("SELECT value FROM settings WHERE key='language'").fetchone()
+    return row[0] if row and row[0] in LANGUAGES else "da"
 
 def today():
     return datetime.now(TZ).date().isoformat()
@@ -375,8 +382,9 @@ def history_card(db):
 
 PARENT_TABS = {"overblik": "Familien", "opgaver": "Opgaver",
                "beloenninger": "Belønninger", "brugere": "Rediger"}
-EDIT_SECTIONS = {"opgaver": "Opgaver", "beloenninger": "Belønninger", "medlemmer": "Medlemmer"}
+EDIT_SECTIONS = {"opgaver": "Opgaver", "beloenninger": "Belønninger", "medlemmer": "Medlemmer", "system": "Systemindstillinger"}
 EDIT_ACTION_SECTIONS = {
+    "set-language": "system",
     "task": "opgaver", "edit-task": "opgaver", "archive-task": "opgaver",
     "reward": "beloenninger", "edit-reward": "beloenninger", "archive-reward": "beloenninger",
     "user": "medlemmer", "edit-user": "medlemmer", "reset-password": "medlemmer",
@@ -586,6 +594,8 @@ def parent_editor(db, csrf, children, section):
         for key, label in EDIT_SECTIONS.items()
     )
     navigation = f'<nav class="edit-nav" aria-label="Rediger">{links}</nav>'
+    if section == "system":
+        return navigation + card("Systemindstillinger", action(csrf, "set-language", "Gem sprog", body=select("language", "Sprog", LANGUAGES, system_language(db))))
     if section == "opgaver":
         return navigation + edit_tasks(db, csrf, children)
     if section == "beloenninger":
@@ -674,7 +684,7 @@ class Handler(BaseHTTPRequestHandler):
             fields += field("password", "Adgangskode", "password", 'maxlength="256" autocomplete="current-password"')
             content = card("Log ind", action(csrf, "login", "Log ind", body=fields))
             hero = '<h1>Jeres opgaver, samlet ét sted</h1><p>Se dagens opgaver, optjen coins og vælg en belønning.</p>'
-            topbar = '<header><div class="shell bar"><strong>Familieoverblik</strong></div></header>'
+            topbar = '<header><div class="shell bar"><strong>Trolds TODO</strong></div></header>'
         else:
             hero = ""
             if not user["parent"]:
@@ -707,7 +717,7 @@ class Handler(BaseHTTPRequestHandler):
             )
         html = f'''<!doctype html><html lang="da"><head><meta charset="utf-8">
         {refresh}<meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta name="theme-color" content="#18372f"><title>Familieopgaver</title>
+        <meta name="theme-color" content="#18372f"><title>Trolds TODO</title>
         <link rel="manifest" href="/pwa/manifest.webmanifest">
         <link rel="apple-touch-icon" href="/pwa/icon-180.png">
         <link rel="icon" href="/pwa/icon-192.png" type="image/png">
@@ -782,7 +792,7 @@ class Handler(BaseHTTPRequestHandler):
                                       "redeem":"/pwa/redeem-troll.png"},
                       "celebration_icons":{name:f"/pwa/celebration-{name}.webp"
                                            for name in ("complete","requested","approved")}}
-            elif route == "": data={"api_version":1,"app_version":APP_VERSION,"timezone":str(TZ),"periods":PERIODS,"repeats":REPEATS,"art":ART,"endpoints":["overview","members","tasks","rewards","today","week","schedule","completions","redemptions"]}
+            elif route == "": data={"api_version":1,"app_version":APP_VERSION,"language":system_language(db),"timezone":str(TZ),"periods":PERIODS,"repeats":REPEATS,"art":ART,"endpoints":["overview","members","tasks","rewards","today","week","schedule","completions","redemptions"]}
             else: return send({"error":"not_found"},404)
             return send(data)
         except (ValueError, OverflowError):
@@ -1002,9 +1012,15 @@ def mutate(db, route, user, get, form):
     parent = bool(user["parent"])
     allowed = {"user", "task", "reward", "edit-reward", "approve", "reject", "parent-complete", "archive-task", "archive-reward",
                "deliver", "refund", "approve-redeem", "reject-redeem", "parent-redeem", "edit-task", "edit-user", "reset-password", "adjust-coins",
-               "delete-user"} if parent else {"complete", "redeem"}
+               "delete-user", "set-language"} if parent else {"complete", "redeem"}
     if route not in allowed:
         raise ValueError("Du har ikke adgang til denne handling.")
+    if route == "set-language":
+        language = get("language")
+        if language not in LANGUAGES:
+            raise ValueError("Vælg et gyldigt sprog.")
+        db.execute("INSERT INTO settings(key,value) VALUES('language',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (language,))
+        return
     if route == "user":
         if len(get("password")) > 256:
             raise ValueError("Adgangskoden må højst være 256 tegn.")
