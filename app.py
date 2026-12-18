@@ -37,6 +37,7 @@ PWA_ASSETS = {
     **{f"/pwa/art/{key}.webp": (f"art/{key}.webp", "image/webp")
        for choices in ART.values() for key in choices},
     "/pwa/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+    "/pwa/icon-maskable-512.png": ("icon-maskable-512.png", "image/png"),
     **{f"/pwa/icon-{size}.png": (f"icon-{size}.png", "image/png") for size in (180, 192, 512)},
 }
 
