@@ -1,11 +1,11 @@
 # Home Assistant dashboard setup
 
-This guide applies to Trolds TODO 17.0 and Home Assistant integration 1.5.9.
+This guide applies to trolls-todo 17.0 and Home Assistant integration 1.5.15.
 
 ## 1. Connect the integration
 
-- Install Trolds TODO from your custom integration marketplace using https://github.com/Holmehave/Trolds-TODO.
-- Restart Home Assistant and add Trolds TODO under Settings → Devices & services.
+- Install trolls-todo from your custom integration marketplace using https://github.com/Holmehave/trolls-todo.
+- Restart Home Assistant and add trolls-todo under Settings → Devices & services.
 - Enter the base URL of your app, for example `http://192.168.1.50:8097`, and the read token (`HA_TOKEN` in the app's .env file).
 - Ensure Home Assistant can reach the app. For separate hosts, configure BIND_IP appropriately and restrict access to trusted networks.
 
@@ -33,7 +33,7 @@ type: custom:familieopgaver-child-card
 child_name: Alex
 ```
 
-Replace Alex with the child's actual name in Trolds TODO. Alternatively use `child_id: 1` with the actual numeric member ID instead of child_name.
+Replace Alex with the child's actual name in trolls-todo. Alternatively use `child_id: 1` with the actual numeric member ID instead of child_name.
 
 ## 5. Full-screen family dashboard
 
@@ -78,7 +78,7 @@ Do not replace an existing dashboard configuration unless you intend to remove i
 
 ## 7. Daily use
 
-The cards show avatars, coin balances, today's available chores and rewards. Chores are sorted by time of day; expired and non-open chores are hidden. Children can submit completions and request rewards when actions are enabled. Parents approve requests in Trolds TODO. Dashboard language follows the app's system language (Danish or English).
+The cards show avatars, coin balances, today's available chores and rewards. Chores are sorted by time of day; expired and non-open chores are hidden. Children can submit completions and request rewards when actions are enabled. Parents approve requests in trolls-todo. Dashboard language follows the app's system language (Danish or English).
 
 ## Troubleshooting
 
