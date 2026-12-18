@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Trolds TODO",
-  "short_name": "Trolds TODO",
+  "name": "trolls-todo",
+  "short_name": "trolls-todo",
   "lang": "da",
   "start_url": "/",
   "scope": "/",

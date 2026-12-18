@@ -37,6 +37,7 @@ PWA_ASSETS = {
     **{f"/pwa/art/{key}.webp": (f"art/{key}.webp", "image/webp")
        for choices in ART.values() for key in choices},
     "/pwa/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+    "/pwa/icon-maskable-512.png": ("icon-maskable-512.png", "image/png"),
     **{f"/pwa/icon-{size}.png": (f"icon-{size}.png", "image/png") for size in (180, 192, 512)},
 }
 
@@ -693,7 +694,7 @@ class Handler(BaseHTTPRequestHandler):
             fields += field("password", "Adgangskode", "password", 'maxlength="256" autocomplete="current-password"')
             content = card("Log ind", action(csrf, "login", "Log ind", body=fields))
             hero = f'<h1>{tr("Jeres opgaver, samlet ét sted")}</h1><p>{tr("Se dagens opgaver, optjen coins og vælg en belønning.")}</p>'
-            topbar = '<header><div class="shell bar"><strong>Trolds TODO</strong></div></header>'
+            topbar = '<header><div class="shell bar"><strong>trolls-todo</strong></div></header>'
         else:
             hero = ""
             if not user["parent"]:
@@ -726,7 +727,7 @@ class Handler(BaseHTTPRequestHandler):
             )
         html = f'''<!doctype html><html lang="{UI_LANGUAGE.get() if UI_LANGUAGE.get() in TRANSLATIONS else 'da'}"><head><meta charset="utf-8">
         {refresh}<meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta name="theme-color" content="#18372f"><title>Trolds TODO</title>
+        <meta name="theme-color" content="#18372f"><title>trolls-todo</title>
         <link rel="manifest" href="/pwa/manifest.webmanifest">
         <link rel="apple-touch-icon" href="/pwa/icon-180.png">
         <link rel="icon" href="/pwa/icon-192.png" type="image/png">
