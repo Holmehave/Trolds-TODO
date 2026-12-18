@@ -546,6 +546,6 @@ if(!customElements.get("familieopgaver-family-card"))
 
 window.customCards=window.customCards||[];
 window.customCards.push(
-  {type:"familieopgaver-family-card",name:"Trolds TODO – full screen",description:"Responsivt dashboard for alle børn med Fluvy-design."},
-  {type:"familieopgaver-child-card",name:"Trolds TODO – child",description:"Avatar, dagens opgaver og belønninger. Godkendelser foretages i Familieopgaver."}
+  {type:"familieopgaver-family-card",name:"trolls-todo – full screen",description:"Responsivt dashboard for alle børn med Fluvy-design."},
+  {type:"familieopgaver-child-card",name:"trolls-todo – child",description:"Avatar, dagens opgaver og belønninger. Godkendelser foretages i Familieopgaver."}
 );

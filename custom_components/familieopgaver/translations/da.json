@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Forbind Trolds TODO",
-        "description": "Angiv adresse og API-nøgle til din Trolds TODO-server.",
+        "title": "Forbind trolls-todo",
+        "description": "Angiv adresse og API-nøgle til din trolls-todo-server.",
         "data": {
           "url": "Serveradresse",
           "api_token": "API-nøgle"

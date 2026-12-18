@@ -1,4 +1,4 @@
-# Trolds TODO
+# trolls-todo
 
 A self-hosted family chore and reward app with a playful troll theme and Home Assistant integration.
 
@@ -31,7 +31,7 @@ Family data is stored in the named Docker volume `familiedata`. Back up your dat
 
 ## Home Assistant
 
-Add https://github.com/Holmehave/Trolds-TODO as a custom integration repository in your marketplace and install **Trolds TODO**. In Settings → Devices & services, configure the app server URL and the `HA_TOKEN` from your environment file.
+Add https://github.com/Holmehave/trolls-todo as a custom integration repository in your marketplace and install **trolls-todo**. In Settings → Devices & services, configure the app server URL and the `HA_TOKEN` from your environment file.
 
 The integration exposes coins, chores and rewards. Interactive child and family cards support completing chores and requesting rewards when the appropriate action credentials are configured. Parent approval remains in the app.
 
